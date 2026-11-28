@@ -21,15 +21,14 @@ services:
   # (AppShield) fronts every platform app — Maison, store apps, this — so there is
   # one auth surface to review instead of one per app.
   #
-  # NAMING IS LOAD-BEARING, exactly as in the maison stack: the auth-registrar derives
-  # an app's client_id from a PTR lookup of the CALLER's container name on the pcs
-  # network, and only ever issues redirect URIs under `<client_id>-<suffix>`. So
-  # the gate must be the container named `admin`, and the app takes the suffixed
-  # name. Swap them and the OIDC callback lands on a hostname the stack's routes
-  # (template/stacks/yundera/routes) do not publish, and login dead-ends.
+  # NAMING IS LOAD-BEARING, exactly as in the maison stack: the gate's client is
+  # registered as client_name=admin, auth-registrar only accepts redirect URIs on that
+  # name's hosts (the routes in template/stacks/yundera/routes), and Dex POSTs
+  # back-channel logout to http://admin/… on `pcs`. So the gate must be the container
+  # named `admin`, and the app takes the suffixed name.
   # =============================================================================
   admin:
-    image: ghcr.io/nsl-sh/appshield:4.2.0
+    image: ghcr.io/nsl-sh/appshield:5.0.0
     container_name: admin
     hostname: admin
     restart: unless-stopped
@@ -43,16 +42,23 @@ services:
     mem_limit: 128m
     logging: *logging
     environment:
-      # The gate's identity to the registrar AND the `aud` of every assertion it
-      # signs. Explicit rather than relying on AppShield's hostname default,
+      # The `aud` of every assertion the gate signs (and its cookie name's seed). Explicit rather than relying on AppShield's hostname default,
       # because admin-app verifies this exact value.
       APP_NAME: "admin"
-      OIDC_REGISTRAR_URL: "http://auth-registrar:9092"
-      # Pre-registration guess / fallback if /register is unreachable; the
-      # registrar's own list is what actually decides (appshield >= 2.0.10,
-      # mesh-auth >= 1.1.4). Both come from the box's routing domains (the mesh
-      # template's), like this stack's routes.
-      REDIRECT_HOST_SUFFIXES: "${REDIRECT_HOST_SUFFIXES:-${DOMAIN}}"
+      # STATIC OIDC (AppShield 5.0): a client of the box's Dex, of this gate's own.
+      # template/scripts/self-check/ensure-gate-clients.sh registers it over the mesh
+      # template's auth-registrar (RFC 7591, scripts/library/oidc-gate.sh) and keeps
+      # its redirect URIs in step with the routing domains; the client lives in
+      # the yundera stack's .stack.env. Until it exists the fallbacks keep the gate on "Sign-in is starting
+      # up" (a client Dex does not know), never on a password nobody has.
+      OIDC_ISSUER_URL: "https://auth.${DOMAIN}"
+      OIDC_CLIENT_ID: "${ADMIN_OIDC_CLIENT_ID:-admin}"
+      OIDC_CLIENT_SECRET: "${ADMIN_OIDC_CLIENT_SECRET:-unregistered}"
+      PUBLIC_URL: "${ADMIN_OIDC_PUBLIC_URL:-https://admin.${DOMAIN}}"
+      OIDC_SCOPES: "openid,profile,email,groups"
+      # Discovery, the code exchange and the JWKS fetch go container to container;
+      # the issuer string, the tokens and every URL the browser sees stay public.
+      OIDC_INTERNAL_ISSUER_URL: "http://dex:5556"
       BACKEND_HOST: "admin-app"
       BACKEND_PORT: "80"
       LISTEN_PORT: "80"

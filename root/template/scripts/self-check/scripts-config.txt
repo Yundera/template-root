@@ -87,6 +87,10 @@ ensure-user-compose-stack-up.sh
 # Nothing depends on it succeeding — Maison falls back to a one-shot engine
 # container per command when the stack is absent or down.
 ensure-kopia-stack.sh
+# The admin and kopia gates' OIDC clients, registered at the mesh template's
+# auth-registrar (RFC 7591). After both stacks: catches up a registration their
+# stack-up could not do, and recreates a gate whose client changed.
+ensure-gate-clients.sh
 
 # Maison's onboarding redirect: the managed `onboarding` setting pointing at the
 # admin app's /api/onboarding/check (legacy claimed/unclaimed gate on an older

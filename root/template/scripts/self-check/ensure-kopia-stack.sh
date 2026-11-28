@@ -156,6 +156,11 @@ fi
 # and the .env holds the value. One log line beats cross-referencing two files.
 log_info "Kopia stack: $ENGINE_IMAGE as $KOPIA_HOSTNAME"
 
+# The gate's OIDC client (library/gates.sh), into the stack's .stack.env, which the
+# deploy builds the stack's .env from.
+source "$YND_TEMPLATE/scripts/library/gates.sh"
+ynd_register_gate_before_deploy kopia "$STACK_DIR/.stack.env"
+
 "$YND_TEMPLATE/scripts/tools/deploy-stack.sh" kopia "$STACK_DIR" \
     "TZ=$TZ" \
     "ENGINE_IMAGE=$ENGINE_IMAGE" \

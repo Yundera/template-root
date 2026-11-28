@@ -82,6 +82,12 @@ chown -R "$GATE_UID:$GATE_UID" "$COMPOSE_DIR/admin/gate-data" 2>/dev/null \
 # stack's deploy has made it by now, but this must not depend on that.
 ensure_pcs_network || echo "WARN: could not create the pcs network; up will say why"
 
+# The admin gate's OIDC client (library/gates.sh), before the `up` so the gate starts
+# with it. No-op until the mesh template's registrar runs; ensure-gate-clients.sh
+# catches up later in the self-check.
+source "$COMPOSE_DIR/template/scripts/library/gates.sh"
+ynd_register_gate_before_deploy admin "$COMPOSE_DIR/.stack.env" "$COMPOSE_DIR/.env"
+
 # The admin gate's routes, one per routing domain (render_routing_override in
 # library/stacks.sh): the compose file names no domain.
 render_routing_override "$(ynd_routing_domains)" "$COMPOSE_DIR/template/stacks/yundera/routes" \

@@ -105,17 +105,13 @@ services:
   #   - machines: nothing. There is no non-interactive path here.
   # ===========================================================================
   # NAMING IS LOAD-BEARING: this container MUST be named `kopia`, and the server
-  # behind it `kopia-app`. The auth-registrar derives an app's client_id from a PTR
-  # lookup of the *caller's container name* on the pcs network ("clientId is the
-  # PTR-attested container name — NOT anything the caller sent",
-  # mesh-router-auth/src/validation.ts), and then only ever issues redirect URIs under
-  # `<client_id>-<suffix>`. Name this container `kopia-gate` and it registers callbacks
-  # for kopia-gate-${DOMAIN} — a hostname this stack's routes do not publish, so
-  # the OIDC callback lands on an unrouted host and login dead-ends. The gate therefore
-  # takes the app's public name; the backend gets the suffix. Same shape as the maison
+  # behind it `kopia-app`. The gate's client is registered as client_name=kopia, and
+  # auth-registrar only accepts redirect URIs on that name's hosts (this stack's
+  # routes); Dex POSTs back-channel logout to http://kopia/… on `pcs`. The gate
+  # therefore takes the app's public name; the backend gets the suffix. Same shape as the maison
   # stack, and as AppStoreLab's AppShieldSecurityDemo.
   kopia:
-    image: ghcr.io/nsl-sh/appshield:4.2.0
+    image: ghcr.io/nsl-sh/appshield:5.0.0
     container_name: kopia
     hostname: kopia
     profiles: ["ui"]
@@ -127,13 +123,20 @@ services:
     expose:
       - "80"
     environment:
-      OIDC_REGISTRAR_URL: "http://auth-registrar:9092"
-      # Fallback only, since appshield 2.0.10 / mesh-auth 1.1.4: the gate now sends its
-      # callback PATH and adopts the redirect_uris the registrar returns, so the
-      # registrar's REDIRECT_HOST_SUFFIXES is what actually decides. This list is the
-      # pre-registration guess, and what gets used if /register is unreachable — the box's
-      # routing domains (the mesh template's), like this stack's routes.
-      REDIRECT_HOST_SUFFIXES: "${REDIRECT_HOST_SUFFIXES:-${DOMAIN}}"
+      # STATIC OIDC (AppShield 5.0): a client of the box's Dex, of this gate's own.
+      # template/scripts/self-check/ensure-gate-clients.sh registers it over the mesh
+      # template's auth-registrar (RFC 7591, scripts/library/oidc-gate.sh) and keeps
+      # its redirect URIs in step with the routing domains; the client lives in
+      # this stack's .stack.env. Until it exists the fallbacks keep the gate on "Sign-in is starting
+      # up" (a client Dex does not know), never on a password nobody has.
+      OIDC_ISSUER_URL: "https://auth.${DOMAIN}"
+      OIDC_CLIENT_ID: "${KOPIA_OIDC_CLIENT_ID:-kopia}"
+      OIDC_CLIENT_SECRET: "${KOPIA_OIDC_CLIENT_SECRET:-unregistered}"
+      PUBLIC_URL: "${KOPIA_OIDC_PUBLIC_URL:-https://kopia.${DOMAIN}}"
+      OIDC_SCOPES: "openid,profile,email,groups"
+      # Discovery, the code exchange and the JWKS fetch go container to container;
+      # the issuer string, the tokens and every URL the browser sees stay public.
+      OIDC_INTERNAL_ISSUER_URL: "http://dex:5556"
       BACKEND_HOST: "kopia-app"
       BACKEND_PORT: "51515"
       LISTEN_PORT: "80"
