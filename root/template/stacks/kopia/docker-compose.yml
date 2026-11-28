@@ -111,7 +111,7 @@ services:
   # therefore takes the app's public name; the backend gets the suffix. Same shape as the maison
   # stack, and as AppStoreLab's AppShieldSecurityDemo.
   kopia:
-    image: ghcr.io/nsl-sh/appshield:5.1.0
+    image: ghcr.io/nsl-sh/appshield:5.1.1
     container_name: kopia
     hostname: kopia
     profiles: ["ui"]
