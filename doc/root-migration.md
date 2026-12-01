@@ -83,7 +83,7 @@ The set is exactly what `root/.ignore` protects — everything else in Root A is
 | `.ynd.user.env` | `UID`, `DOMAIN`, `EMAIL`. Restored, with `USER_JWT` and `PROVIDER_STR`, by an identity push (the box rings the operator's doorbell); `${OPERATOR_API}/user/info` also refetches it, but only with a live `USER_JWT` |
 | `.env` | derived from the three above by `ensure-env-vars-valid.sh` |
 | `migration-markers/` | one-shot state. Losing it replays every migration back to 2025-08 |
-| `log/*.log` | history, and read by `Health.ts`, `preflight.ts`, `targetSelfCheck.ts`, and `pcs support log` |
+| `log/*.log` | history, and read by `Health.ts`, `preflight.ts`, and `targetSelfCheck.ts` |
 | `*.backup` | `env-file-manager.sh` rollback copies |
 
 Two files that per-host state uses but `.ignore` does **not** currently list — fold them in:
@@ -356,9 +356,7 @@ Test path is stable → latest in one hop, exercised in `dev/` and then on the t
 
 Neither is required for this push; see the orchestrator/admin-app notes for detail.
 
-- **`pcs-orchestrator`** — `pcs support` no longer hardcodes a root: `RESOLVE_YND_ROOT` in
-  `src/scripts/support.ts` asks the box which tree its nightly cron actually runs, and starts
-  returning the new root on its own after the flip. `HOST_BOOTSTRAP_REMOTE_FOLDER` is now the
+- **`pcs-orchestrator`** — `HOST_BOOTSTRAP_REMOTE_FOLDER` is now the
   `PCS_BOOTSTRAP_ROOT` config key (default: the old root), so each deployment stops creating
   the legacy folder when its own template channel is past the move. Staging (`main`) was set
   to `/DATA/AppData/yundera` on 2026-09-08; production follows when `stable` carries this.

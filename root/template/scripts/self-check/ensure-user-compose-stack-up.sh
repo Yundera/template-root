@@ -2,8 +2,8 @@
 # Bring the yundera stack up: the admin app and its AppShield gate.
 #
 # Also prepares what that `up` interpolates and binds — ADMIN_ASSERTION_SECRET
-# and the gate's session dir — so no ordering rule is needed: `pcs support`
-# (pcs-orchestrator src/scripts/support.ts) runs this script on its own, by path.
+# and the gate's session dir — so no ordering rule is needed: the script
+# can be run on its own, by path (e.g. by hand over the support key).
 #
 # `docker compose up -d` re-pulls any image not already in the local cache,
 # so the same Contabo↔GHCR resets that hit ensure-user-compose-pulled.sh hit
