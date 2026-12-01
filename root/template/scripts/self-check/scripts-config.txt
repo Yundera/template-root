@@ -5,9 +5,10 @@
 
 # Host accounts (pcs + admin) and script permissions
 ensure-host-users.sh
-# ensure-support-key.sh installs the ONLY lifetime credential on this host —
+# ensure-support-key.sh installs the ONLY lifetime operator credential on this
+# host, when the owner opted in (ENSURE_SUPPORT_KEY=true; off by default) —
 # admin's authorized_keys is never seeded from root's bootstrap key, so if this
-# fails the orchestrator has no way back in after handover. It therefore runs as
+# fails on an opted-in box the orchestrator has no way back in after handover. It therefore runs as
 # early as its dependencies allow: it needs the `admin` user (above), OPERATOR_API
 # from the orchestrator-staged .pcs.env, and network. The support-key fetch is
 # unauthenticated, so it needs neither docker, nor ensure-env-vars-valid.sh, nor

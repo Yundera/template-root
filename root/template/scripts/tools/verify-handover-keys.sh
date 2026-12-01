@@ -2,9 +2,11 @@
 # Verify the SSH-key posture at the end of PCS handover.
 #
 # Expected end state once a PCS is handed over to its user:
-#   - /home/admin/.ssh/authorized_keys  — non-empty: holds the support key
-#     installed by ensure-support-key.sh (API-sourced). This is the
-#     orchestrator's only way back into the PCS after handover.
+#   - /home/admin/.ssh/authorized_keys  — when ENSURE_SUPPORT_KEY opted in:
+#     non-empty, holds the support key installed by ensure-support-key.sh
+#     (API-sourced), the orchestrator's only way back in after handover.
+#     When not opted in (the default): not checked — no operator key is
+#     the intended posture.
 #   - /root/.ssh/authorized_keys        — empty/absent: the create-time
 #     bootstrap ("perso") key has been cleared by clear-root-ssh-keys.sh.
 #
@@ -16,10 +18,10 @@
 # shipping a PCS that is either unreachable (no support key) or still
 # trusts the bootstrap key (perso key left on root).
 #
-# Note: at provisioning time .pcs.env is staged by the orchestrator and
-# does not opt out of the support key. A deliberate ENSURE_SUPPORT_KEY=false
-# at provisioning would leave admin keyless and is correctly rejected here —
-# an orchestrator-unreachable PCS should not pass handover.
+# Note: the support key is OPT-IN (library/support-key.sh). The orchestrator
+# stages .pcs.env, so it is what writes ENSURE_SUPPORT_KEY=true when the
+# owner asked for support access at signup; such a box must not pass
+# handover without the key.
 
 set -e
 
@@ -32,10 +34,14 @@ ADMIN_KEYS="/home/admin/.ssh/authorized_keys"
 ROOT_KEYS="/root/.ssh/authorized_keys"
 failed=0
 
-if [ -s "$ADMIN_KEYS" ]; then
+# shellcheck source=../library/support-key.sh
+source "$(dirname "$0")/../library/support-key.sh"
+if ! support_key_opted_in; then
+    echo "✓ support key not opted in — admin carries no operator key (by design)"
+elif [ -s "$ADMIN_KEYS" ]; then
     echo "✓ $ADMIN_KEYS present and non-empty (support key installed)"
 else
-    echo "✗ $ADMIN_KEYS missing or empty — support key not installed, PCS would be unreachable"
+    echo "✗ $ADMIN_KEYS missing or empty — support key opted in but not installed, PCS would be unreachable"
     failed=1
 fi
 

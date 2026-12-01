@@ -8,19 +8,24 @@
 # it and support access is silently gone. This script re-asserts the
 # desired state every self-check tick.
 #
-# Opt-out: ENSURE_SUPPORT_KEY in .pcs.env. Absent / "true" / "1" =
-# ensure (default). "false" / "0" = skip. Removal of the key on opt-out
-# is performed by the dashboard at toggle time (api/admin/support-ensure
-# POST {ensure: false}); this script never removes — it only adds.
+# OPT-IN: ENSURE_SUPPORT_KEY in .pcs.env. "true" / "1" / "yes" / "on" =
+# ensure. Absent, empty or anything else = skip (library/support-key.sh is
+# the one reading of the flag). Boxes provisioned while the key was on by
+# default were given ENSURE_SUPPORT_KEY=true by the migration
+# 2026-12-01-10-support-key-opt-in.sh. Removal of the key on opt-out is
+# done at toggle time by tools/feature-support-key.sh disable; this script
+# never removes — it only adds.
 #
 # Source of truth for the public key is the orchestrator
 # (${OPERATOR_API}/support/ssh-key). During steady-state self-checks a
 # fetch failure is logged and we exit 0 — a one-cycle gap in the safety
 # net beats blocking the rest of self-check. During first-boot
-# provisioning (PCS_PROVISIONING=1) the same failures abort instead: the
-# support key is then the ONLY key that lets the orchestrator back into
-# the PCS after handover, so a missing one must fail the build loudly
-# rather than ship an unreachable PCS. See fail() below.
+# provisioning (PCS_PROVISIONING=1) of a box that opted in, the same
+# failures abort instead: the owner asked for support access, and
+# clear-root-ssh-keys.sh / verify-handover-keys.sh would refuse the
+# handover without it anyway — fail here, early, with the real reason.
+# A box that did not opt in gets no key and is handed over with no
+# operator SSH credential at all, by design. See fail() below.
 
 set -euo pipefail
 
@@ -34,26 +39,27 @@ ADMIN_USER="admin"
 # Failure handler. Outside provisioning, a transient miss is harmless —
 # the next self-check tick retries — so keep the historical exit-0
 # safety-net behaviour. During first-boot provisioning os-init.sh exports
-# PCS_PROVISIONING=1; ensure-host-users.sh no longer seeds admin's
-# authorized_keys from root's bootstrap key, so the support key fetched
-# here is the only thing that will give the orchestrator a way back in.
-# A failure to install it must therefore abort provisioning.
+# PCS_PROVISIONING=1, and fail() is only reached once the flag says the
+# owner opted in: a box handed over without the key it asked for would be
+# silently unreachable by support, so a failure to install it aborts
+# provisioning.
 fail() {
     echo "$1; skipping"
     if [ "${PCS_PROVISIONING:-0}" = "1" ]; then
-        echo "PCS_PROVISIONING=1 — the support key is mandatory during provisioning. Aborting."
+        echo "PCS_PROVISIONING=1 and ENSURE_SUPPORT_KEY opted in — the support key must be installed before handover. Aborting."
         exit 1
     fi
     exit 0
 }
 
-ENSURE=$("$ENV_MANAGER" get ENSURE_SUPPORT_KEY "$PCS_ENV_FILE" 2>/dev/null || echo "")
-case "${ENSURE,,}" in
-    false|0|no|off)
-        echo "ENSURE_SUPPORT_KEY=$ENSURE — opted out, skipping"
-        exit 0
-        ;;
-esac
+# shellcheck source=../library/support-key.sh
+SUPPORT_KEY_PCS_ENV="$PCS_ENV_FILE"
+SUPPORT_KEY_ENV_MGR="$ENV_MANAGER"
+source "$YND_TEMPLATE/scripts/library/support-key.sh"
+if ! support_key_opted_in; then
+    echo "ENSURE_SUPPORT_KEY='$(support_key_flag)' — support key not opted in, skipping"
+    exit 0
+fi
 
 OPERATOR_API=$("$ENV_MANAGER" get OPERATOR_API "$PCS_ENV_FILE" 2>/dev/null || echo "")
 if [ -z "$OPERATOR_API" ]; then
@@ -120,4 +126,4 @@ fi
 
 printf '%s\n' "$SUPPORT_PUBKEY" >> "$ADMIN_AK"
 chown "$ADMIN_USER:$ADMIN_USER" "$ADMIN_AK"
-echo "→ Re-added Yundera support key to $ADMIN_AK ($SUPPORT_FP) — held in place by ENSURE_SUPPORT_KEY"
+echo "→ Re-added Yundera support key to $ADMIN_AK ($SUPPORT_FP) — held in place by ENSURE_SUPPORT_KEY=true"

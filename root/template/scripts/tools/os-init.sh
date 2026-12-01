@@ -29,8 +29,10 @@ unset PCS_PROVISIONING
 # One-shot at handover — root SSH is only needed during provisioning.
 execute_script_with_logging "$SCRIPT_DIR/tools/clear-root-ssh-keys.sh"
 
-# Verify the SSH-key handover posture: admin must hold the API-sourced
-# support key and root must hold no key.
+# Verify the SSH-key handover posture: root must hold no key, and admin must
+# hold the API-sourced support key when the owner opted in to it
+# (ENSURE_SUPPORT_KEY=true — off by default; a box that did not opt in is
+# handed over with no operator key at all).
 #
 # This is a final assertion, not a safety net. ensure-ssh.sh — inside the
 # self-check, ~15 scripts before this point — has already applied

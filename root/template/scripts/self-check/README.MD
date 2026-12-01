@@ -9,7 +9,7 @@ Listed in execution order from `scripts-config.txt`.
 | Script | Purpose |
 |--------|---------|
 | `ensure-host-users.sh` | Creates the `pcs` sudoer (UID 1000) and its directory structure, makes every script executable and pcs-owned, and configures the `admin` maintenance sudoer (key-only login, NOPASSWD sudo) |
-| `ensure-support-key.sh` | Authorises the operator's support SSH key (operator-controllable, `ENSURE_SUPPORT_KEY` in `.pcs.env`) |
+| `ensure-support-key.sh` | Authorises the operator's support SSH key — opt-in, only when `ENSURE_SUPPORT_KEY=true` in `.pcs.env` (`library/support-key.sh`) |
 | `ensure-template-sync.sh` | Downloads `UPDATE_URL`, runs migrations from the new tree, then rsyncs `template/` over `/DATA/AppData/yundera/template/` |
 | `ensure-outbound-ip-family.sh` | Prefers IPv4 for dual-stack outbound connections (gai.conf) — the GHCR IPv6 path is unreliable |
 | `ensure-yundera-user-data.sh` | Fetches `/user/info` from `OPERATOR_API`: `UID`/`DOMAIN`/`EMAIL` into `.ynd.user.env`, `PROVIDER_STR`/`USER_JWT` into `.pcs.secret.env` |

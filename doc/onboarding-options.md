@@ -144,8 +144,8 @@ control in a dashboard.
 | | |
 |---|---|
 | Flag | `ENSURE_SUPPORT_KEY` in `.pcs.env` |
-| Polarity | absent / `true` / `1` / `yes` / `on` = ensure (default); `false` / `0` / `no` / `off` = opt out |
-| Enforced by | `scripts/self-check/ensure-support-key.sh:48` |
+| Polarity | **opt-in since 2026-12-01**: `true` / `1` / `yes` / `on` = ensure; absent / empty / anything else = off (default). Read only through `scripts/library/support-key.sh`. Existing boxes were set to `true` by migration `2026-12-01-10-support-key-opt-in.sh` |
+| Enforced by | `scripts/self-check/ensure-support-key.sh` |
 | Wired to | `Features.ts` (the only writer), `api/admin/features.ts`, `api/admin/support-ensure.ts`, `FeaturesPanel.tsx`, `AccessPanel.tsx`, `SupportPanel.tsx` |
 
 The most complete of the three — this is the reference implementation the other two should
@@ -160,11 +160,12 @@ key in place until someone deletes it by hand.
 does not read the flag today, so the panel keeps offering support actions that the operator
 can no longer act on.
 
-> **Never disable during provisioning.** On first boot the support key is the *only*
-> credential that lets the orchestrator back into the box after handover, which is why
-> `ensure-support-key.sh` aborts provisioning outright if it cannot install one. The toggle
-> is for a box that is already up. Nothing in the script enforces this; it does not need to,
-> because provisioning finishes before anyone reaches a wizard.
+> **The choice made at provisioning is the orchestrator's to stage.** A box only gets the
+> key at first boot when the staged `.pcs.env` says `ENSURE_SUPPORT_KEY=true`; then
+> `ensure-support-key.sh` aborts provisioning outright if it cannot install it, and
+> `clear-root-ssh-keys.sh` / `verify-handover-keys.sh` refuse the handover without it.
+> Without that line the box is handed over with no operator SSH key, which both gates
+> accept. The toggle is for a box that is already up.
 
 ---
 

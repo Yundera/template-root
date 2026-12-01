@@ -318,16 +318,26 @@ ssh admin@<host>
 sudo /DATA/AppData/yundera/scripts/tools/authelia-user-manager.sh claim <username>
 ```
 
-The **Yundera support key** guarantees that access on managed boxes:
-`ensure-support-key.sh` re-asserts it into `admin@host`'s `authorized_keys` every
-self-check tick, it is on by default (`ENSURE_SUPPORT_KEY`), and during first
-boot it is mandatory — a missing support key aborts provisioning rather than
-shipping an unreachable PCS. The dashboard toggle can only opt *out*, so there is
-no circular "log in to regain access" dependency.
+The **Yundera support key** guarantees that access on managed boxes **whose owner
+opted in**: with `ENSURE_SUPPORT_KEY=true`, `ensure-support-key.sh` re-asserts it
+into `admin@host`'s `authorized_keys` every self-check tick, and during first boot
+it is mandatory — a missing key aborts provisioning rather than handing over a box
+the owner asked support to be able to reach.
 
-Two residual cases, both accepted: an owner who sets `ENSURE_SUPPORT_KEY=false`
-*and* loses Yundera Login is genuinely stuck (self-inflicted), and FOSS boxes get
-no support key — but their owner has root on their own machine.
+Since 2026-12-01 the key is **opt-in** (`library/support-key.sh`): absent or empty
+means off, and a box that did not opt in is handed over with no operator SSH key at
+all — `clear-root-ssh-keys.sh` and `verify-handover-keys.sh` accept that. The
+orchestrator writes `true` into the staged `.pcs.env` when the owner asks for
+support access; the Features panel turns it on or off later. Boxes provisioned
+before the flip kept their key: migration `2026-12-01-10-support-key-opt-in.sh`
+wrote `ENSURE_SUPPORT_KEY=true` on every existing box that carried it and had not
+opted out explicitly.
+
+Residual cases, all accepted: a box without the key that loses Yundera Login while
+still unclaimed has no way in (the Features panel refuses to turn Yundera Login off
+on an unclaimed box for exactly this reason); an owner who turns the key off *and*
+loses Yundera Login is stuck (self-inflicted); and FOSS boxes get no support key —
+but their owner has root on their own machine.
 
 ---
 

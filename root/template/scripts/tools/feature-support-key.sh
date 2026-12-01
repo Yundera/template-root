@@ -4,8 +4,9 @@
 #   status | enable | disable
 #
 # The key lets Yundera SSH in to help when something inside the PCS breaks.
-# ensure-support-key.sh re-asserts it on every self-check tick;
-# ENSURE_SUPPORT_KEY in .pcs.env is the opt-out it already honours.
+# It is OPT-IN: ENSURE_SUPPORT_KEY=true in .pcs.env authorizes it, and
+# ensure-support-key.sh then re-asserts it on every self-check tick. Absent or
+# anything else = off (library/support-key.sh holds the polarity).
 #
 # DISABLE DOES TWO THINGS, and that is the reason this script exists rather than
 # a bare `env-file-manager.sh set`. ensure-support-key.sh only ever ADDS — it has
@@ -30,13 +31,13 @@ error() { echo "ERROR: $1" >&2; exit 1; }
 
 env_get() { "$ENV_MGR" get "$1" "$PCS_ENV" 2>/dev/null || echo ""; }
 
-# Polarity matches ensure-support-key.sh:48 — absent/true/1/yes/on = on,
-# false/0/no/off = off, anything else on. Keep the two in agreement.
+# shellcheck source=../library/support-key.sh
+SUPPORT_KEY_PCS_ENV="$PCS_ENV"
+SUPPORT_KEY_ENV_MGR="$ENV_MGR"
+source "$YND_TEMPLATE/scripts/library/support-key.sh"
+
 enabled() {
-    case "$(env_get "$FLAG" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')" in
-        false|0|no|off) echo false ;;
-        *)              echo true ;;
-    esac
+    if support_key_opted_in; then echo true; else echo false; fi
 }
 
 emit() { printf '{"id":"support-key","enabled":%s}\n' "$1"; }
