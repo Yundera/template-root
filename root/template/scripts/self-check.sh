@@ -12,6 +12,13 @@
 
 set -e
 
+# Cron starts us with PATH=/usr/bin:/bin. Ubuntu's cron usually widens it via
+# pam_env reading /etc/environment, but on a host whose /etc/environment has no
+# PATH (demo.nsl.sh, 2026-12-01) every ensure script runs without /usr/sbin and
+# usermod, sshd, swapon... exit 127. Never depend on the caller's environment:
+# set the full PATH here, for every caller (cron, @reboot, admin app, os-init).
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}"
+
 MARKER_FILE="/DATA/AppData/yundera/.provisioning-in-progress"
 LOCK_FILE="/var/run/yundera-self-check.lock"
 

@@ -9,6 +9,10 @@
 
 set -e
 
+# Same PATH as self-check.sh, for the same reason: the @reboot cron gives us
+# /usr/bin:/bin only, and this script runs docker compose before and after.
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}"
+
 MARKER_FILE="/DATA/AppData/yundera/.provisioning-in-progress"
 LOCK_FILE="/var/run/yundera-self-check.lock"
 
