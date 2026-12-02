@@ -263,7 +263,8 @@ if [ -z "$BACKUP_BUCKET" ] || [ -z "$ACCESS_KEY_ID" ] || [ -z "$SECRET_ACCESS_KE
   "deviceId": "$BACKUP_DEVICE_ID",
   "bound": false,
   "setupUrl": "$SETUP_URL",
-  "recoveryHelpUrl": "$HELP_BASE"
+  "recoveryHelpUrl": "$HELP_BASE",
+  "storageUrl": "$HELP_BASE"
 }
 EOF
         chmod 644 "$STATE_FILE"
@@ -409,6 +410,11 @@ BACKUP_LABEL="${BACKUP_LABEL:-Yundera Backup Storage}"
 # (a staging orchestrator's dashboard, say).
 RECOVERY_HELP_URL="$(backup_page_base)"
 
+# storageUrl is the provider's page about the space itself: included size, usage and price
+# (Maison shows it as the engine's "Storage" row; it never shows a price of its own). The
+# same dashboard Backups page.
+STORAGE_URL="$RECOVERY_HELP_URL"
+
 cat > "$STATE_FILE" <<EOF
 {
   "engine": "$ENGINE",
@@ -418,7 +424,8 @@ cat > "$STATE_FILE" <<EOF
   "writable": ${BACKUP_WRITABLE:-true},
   "status": "${BACKUP_STATUS:-ok}",
   "credentialExpiresAt": "$BACKUP_EXPIRES_AT",
-  "recoveryHelpUrl": "$RECOVERY_HELP_URL"
+  "recoveryHelpUrl": "$RECOVERY_HELP_URL",
+  "storageUrl": "$STORAGE_URL"
 }
 EOF
 chmod 644 "$STATE_FILE"

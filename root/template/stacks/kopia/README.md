@@ -88,7 +88,7 @@ ensure-backup-config.sh       one-shot `docker run ${ENGINE_IMAGE} … --repo-di
                               credentials.env      (rewritten on rotation)
                               repository.password  (minted once, before the first connect)
                               repository.config    `maison-engine connect` — written ONCE, never rewritten
-                              state.json           label, space, writable, expiry, recoveryHelpUrl
+                              state.json           label, space, writable, expiry, recoveryHelpUrl, storageUrl
                               adapter.json         descriptor Maison registers the engine from
                               (needs-recovery: the four above still written, then stop)
 
