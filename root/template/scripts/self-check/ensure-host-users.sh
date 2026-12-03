@@ -110,10 +110,11 @@ echo "✓ Scripts executable and owned by pcs: $count files."
 #
 # Replaces root for human access to the host: Yundera support's key and the
 # owner's own keys land here. (settings-center-app 1.x also SSHed in as `admin`;
-# 2.x runs host actions through the Docker socket instead.) The orchestrator (proxmox-middleware
-# vm_operations/update.py) still targets root today; once it migrates,
-# ensure-ssh.sh's harden snippet can be tightened with `PermitRootLogin
-# no`.
+# 2.x runs host actions through the Docker socket instead.) The orchestrator
+# uses root only before handover (the provider's claim-time connection that
+# runs pcs-init.sh); after it, it comes back through `admin` or not at all.
+# root itself stays `PermitRootLogin prohibit-password`, not `no`: the owner
+# may add their own root key from the dashboard (see ensure-ssh.sh §3).
 #
 # Properties:
 #   - Locked-but-key-usable password (`*` in shadow): pubkey auth works,

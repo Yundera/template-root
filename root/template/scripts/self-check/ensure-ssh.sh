@@ -96,6 +96,15 @@ try "$YND_TEMPLATE/scripts/tools/ensure-packages.sh" openssh-server
 # (2026-11-20). 00- wins over every distro and cloud-init drop-in.
 # Idempotent: rewrite every run, only reload if the contents actually changed.
 #
+# PermitRootLogin prohibit-password, NOT `no` — keep it that way. The owner
+# can add an SSH key to root from the dashboard (auth-console, Access page →
+# Host accounts & SSH keys → Add key); `no` would refuse that key with no
+# error shown anywhere. It would buy nothing either: clear-root-ssh-keys.sh
+# empties root's authorized_keys at handover and password auth is off, so
+# root is unreachable over SSH until the owner adds a key, and anyone able to
+# write /root/.ssh is already root. Provisioning also logs in as root, before
+# handover.
+#
 # MaxStartups / LoginGraceTime: a key-only sshd cannot be brute-forced, only
 # flooded. holyhorse logged ~39 000 pre-auth lines a day from 145 IPs
 # (2026-11-20, doc/study/pcs-edge-protection-study.md §4.5), each holding a

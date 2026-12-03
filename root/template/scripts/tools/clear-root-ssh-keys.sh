@@ -1,10 +1,10 @@
 #!/bin/bash
 # Clear /root/.ssh/authorized_keys — one-shot at handover.
 #
-# The orchestrator seeds its create-time bootstrap ("perso") key into
-# /root/.ssh/authorized_keys at VM creation (proxmox-middleware
-# vm_operations/create.py — a create-path call only) and SSHes in as root
-# to run pcs-init.sh. Once the PCS is handed over, orchestrator access —
+# The host provider creates the machine with the orchestrator's bootstrap
+# ("perso") key in /root/.ssh/authorized_keys (contabo-middleware creates the
+# VPS with it on root), and the orchestrator SSHes in as root over that
+# claim-time connection to run pcs-init.sh. Once the PCS is handed over, orchestrator access —
 # if the owner opted in to it (ENSURE_SUPPORT_KEY=true) — goes through the
 # `admin` sudoer's API-sourced support key (ensure-support-key.sh), so
 # root's bootstrap key is no longer needed and is dropped here.
