@@ -17,4 +17,4 @@ source "$YND_TEMPLATE/scripts/library/log.sh"
 retry_net "apt-get update" apt-get update -qq
 
 # Show available upgrades (optional)
-apt-get list -qq --upgradable 2>/dev/null | grep upgradable || echo "All packages are up to date"
+apt list --upgradable 2>/dev/null | grep upgradable || echo "All packages are up to date"

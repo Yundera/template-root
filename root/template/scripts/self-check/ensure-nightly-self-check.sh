@@ -51,6 +51,10 @@ fi
 # Append the managed entry. Trailing newline is required: crontab refuses
 # input with "new crontab file is missing newline before EOF" otherwise, and
 # command substitution above strips the \n that printf wrote.
-NEW=$(printf '%s\n%s %s > /dev/null 2>&1 %s\n' "$FILTERED" "$SCHEDULE" "$SCRIPT_FILE" "$MARKER")
+# SELF_CHECK_NIGHTLY=1 marks the scheduled night-window run, the only one
+# allowed to disrupt services. The mesh self-check this run calls inherits it:
+# its ensure-os-up-to-date.sh upgrades the OS and Docker only then (#1072).
+# Boot, provisioning and admin-app runs leave it unset.
+NEW=$(printf '%s\n%s SELF_CHECK_NIGHTLY=1 %s > /dev/null 2>&1 %s\n' "$FILTERED" "$SCHEDULE" "$SCRIPT_FILE" "$MARKER")
 printf '%s\n' "$NEW" | crontab -
 echo "Nightly self-check cron set to: $SCHEDULE"
