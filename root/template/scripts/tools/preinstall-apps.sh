@@ -1,19 +1,25 @@
 #!/bin/bash
 # preinstall-apps.sh — install the apps this PCS ships with, once, at provisioning.
 #
-# Reads PREINSTALL_APPS (staged by the orchestrator into .pcs.env, folded into the
-# unified .env by ensure-env-vars-valid.sh) and asks Maison to install each one
-# through its ordinary store-install API — the exact endpoint the dashboard's
-# Install button calls.
+# Reads PREINSTALL_APPS (staged by the orchestrator into .pcs.env) and asks Maison
+# to install each one with `maison apps install` — the same handler the
+# dashboard's Install button calls, reached over Maison's admin socket.
 #
 # The result is an app indistinguishable from one the user installed by hand:
 # Maison writes /DATA/AppData/<app>/ with the store's docker-compose.yml byte for
 # byte, the seed tree, the icon, a prefilled .env, and the x-compose-app update
 # reference — so backup, restore, update and uninstall all work on it afterwards.
-# Nothing here writes app files itself. (It used to: the orchestrator copied compose
-# files into /DATA/AppData/casaos/apps/<app> and drove the CasaOS install API. That
-# tree and that API are both gone with CasaOS, so preinstall silently installed
-# nothing from the Maison switch until this script replaced it.)
+# Nothing here writes app files itself.
+#
+# WHY THE ADMIN SOCKET AND NOT HTTP. This script used to POST to maison-app:8080/api
+# directly. Since the mesh template hands Maison IDENTITY_ASSERTION_SECRET, every
+# /api request without the AppShield gate's signed X-AppShield-Assertion gets a 401
+# — a host script cannot mint one, and must not hold the gate's key to try. The
+# readiness probe read that 401 as "not up yet", waited out its 120 s and skipped
+# every app, on every new box (2026-12-07: maison 1.1.135 to 1.1.147). The admin
+# socket (`docker exec maison-app maison …`) is the deployment's documented way in,
+# never asks for the assertion, and is reachable only by root on the host. It needs
+# a Maison that knows `apps install`; an older one says so in the log.
 #
 # ONE-SHOT, NOT A SELF-CHECK. It is invoked from os-init.sh, which runs exactly
 # once per VM lifecycle, alongside clear-root-ssh-keys.sh and lock-password-auth.sh.
@@ -46,23 +52,14 @@ fi
 
 ENV_MANAGER="$YND_TEMPLATE/scripts/tools/env-file-manager.sh"
 
-# Maison's API container. NOT the `maison` container in front of it — that is the
-# AppShield gate, and it answers every unauthenticated request with a 302 to
-# /nhl-auth/oidc/login. maison-app has no auth of its own (see the SECURITY note in
-# the mesh template's stacks/maison) and is only reachable on the docker network, which is why
-# a plain local call works and why its port is never published.
+# Maison's own container (the dashboard process and its admin socket). NOT the
+# `maison` container in front of it, which is the AppShield gate.
 MAISON_CONTAINER="maison-app"
-MAISON_PORT="8080"
 
-# Maison dispatches by Host: an unrecognised one gets the per-app launch gate
-# instead of the dashboard API. Any dashboard-ish host does; localhost is the
-# least surprising.
-API_HOST="localhost"
-
-# How long to wait for Maison's API to answer at all. It is already up by the time
+# How long to wait for Maison to answer at all. It is already up by the time
 # os-init.sh reaches this point — the self-check brought the stack up several
-# scripts ago — so this is a formality, not the ten-minute wait the CasaOS-era
-# installer needed.
+# scripts ago — so this is a formality. Each `maison` call also waits up to 30 s
+# for the socket by itself.
 READY_TIMEOUT=120
 
 # How long to keep reporting install progress before returning. Purely for
@@ -81,48 +78,44 @@ fi
 
 log "Preinstalling apps: $PREINSTALL_APPS"
 
-MAISON_IP="$(docker inspect "$MAISON_CONTAINER" \
-    --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' 2>/dev/null \
-    | tr ' ' '\n' | grep -v '^$' | head -1)"
-
-if [ -z "$MAISON_IP" ]; then
-    log_error "Container '$MAISON_CONTAINER' has no IP address (is the Maison stack up?)"
-    log_error "Skipping preinstall of: $PREINSTALL_APPS"
-    exit 0
-fi
-
-API="http://$MAISON_IP:$MAISON_PORT/api"
-
-# api_get <path> — GET against Maison's dashboard API, printing the body.
-api_get() {
-    curl -sf -m 15 -H "Host: $API_HOST" "$API/$1"
+# maison <args…> — the maison CLI inside Maison's container. Its stdout is the
+# server's JSON answer; on failure it exits non-zero with the reason on stderr.
+maison() {
+    docker exec "$MAISON_CONTAINER" maison "$@"
 }
 
-log "Waiting for Maison's API at $API (up to ${READY_TIMEOUT}s)..."
+log "Waiting for Maison on $MAISON_CONTAINER (up to ${READY_TIMEOUT}s)..."
 ready=0
-waited=0
-while [ "$waited" -lt "$READY_TIMEOUT" ]; do
-    if api_get apps >/dev/null 2>&1; then
+started=$(date +%s)
+last_err=""
+while [ $(( $(date +%s) - started )) -lt "$READY_TIMEOUT" ]; do
+    if last_err="$(maison apps list 2>&1 >/dev/null)"; then
         ready=1
         break
     fi
+    # A Maison that does not know the command will not learn it by waiting.
+    case "$last_err" in
+        *"invalid command"*) break ;;
+    esac
     sleep 5
-    waited=$((waited + 5))
 done
+waited=$(( $(date +%s) - started ))
 
 if [ "$ready" -ne 1 ]; then
-    log_error "Maison's API did not answer after ${READY_TIMEOUT}s"
+    case "$last_err" in
+        *"invalid command"*)
+            log_error "This Maison image has no 'maison apps' command (needs a newer Maison)" ;;
+        *)
+            log_error "Maison did not answer after ${waited}s: ${last_err:-no output}" ;;
+    esac
     log_error "Skipping preinstall of: $PREINSTALL_APPS"
     exit 0
 fi
-log "Maison's API is ready (after ${waited}s)"
+log "Maison is ready (after ${waited}s)"
 
-# parse_ref <reference> — split one PREINSTALL_APPS entry into the three pieces the
-# install endpoint takes, mirroring appstore.ParseRef in Maison.
-#
-# The grammar is Maison's own, separator "/-/", and it is the same string the
-# dashboard puts in a store deep link — so a locator can be copied straight out of
-# the store panel's address bar:
+# Each PREINSTALL_APPS entry is a store reference in Maison's own grammar, the same
+# string the dashboard puts in a store deep link, so a locator can be copied straight
+# out of the store panel's address bar:
 #
 #   Guide                                                  merged catalog (the box's
 #                                                          configured stores)
@@ -130,36 +123,11 @@ log "Maison's API is ready (after ${waited}s)"
 #   github.com/Yundera/AppStore/archive/refs/heads/main.zip/-/Apps/Guide
 #                                                          that store, pinned
 #
-# A locator is worth preferring for anything that matters. It is fetched on demand
-# rather than read from the merged catalog — which Maison refreshes asynchronously
-# at startup, so a bare id can lose a race with its own boot and 404. It also needs
-# no store to be configured on the box, and it is recorded as the app's update
-# reference, so later updates keep coming from the same store.
-#
-# Split on the LAST "/-/", as Maison does: GitLab archive URLs contain one.
-parse_ref() {
-    local ref="$1" rest
-    ref_store=""
-    ref_apps=""
-    ref_id=""
-
-    case "$ref" in
-        */-/*)
-            ref_store="${ref%/-/*}"
-            rest="${ref##*/-/}"
-            ;;
-        *)
-            rest="$ref"
-            ;;
-    esac
-
-    # Everything before the last slash is the apps folder, the last segment is the
-    # app — appstore.splitInZip. No slash means no folder, and Maison's default.
-    ref_id="${rest##*/}"
-    if [ "$ref_id" != "$rest" ]; then
-        ref_apps="${rest%/*}"
-    fi
-}
+# Maison parses it (`maison apps install` passes it to appstore.ParseRef). A locator
+# is worth preferring for anything that matters: it is fetched on demand rather than
+# read from the merged catalog — which Maison refreshes asynchronously at startup, so
+# a bare id can lose a race with its own boot and 404 — and it is recorded as the
+# app's update reference.
 
 installed=""
 requested=0
@@ -171,31 +139,9 @@ for raw_ref in "${REFS[@]}"; do
     [ -z "$ref" ] && continue
     requested=$((requested + 1))
 
-    parse_ref "$ref"
-    if [ -z "$ref_id" ]; then
-        log_error "[$requested] Unparseable reference: '$ref'"
-        continue
-    fi
-
-    url="$API/store/$ref_id/install"
-    sep="?"
-    if [ -n "$ref_store" ]; then
-        url="$url${sep}store=$ref_store"
-        sep="&"
-    fi
-    if [ -n "$ref_apps" ]; then
-        url="$url${sep}apps_path=$ref_apps"
-    fi
-
-    # A pinned store is fetched here if the box has never seen it (tens of MB), so
-    # allow more than the readiness probe does. The install itself is detached —
-    # this call returns 202 as soon as Maison has accepted it.
-    response="$(curl -s -m 180 -X POST -H "Host: $API_HOST" -w $'\n%{http_code}' "$url" 2>&1)"
-    code="${response##*$'\n'}"
-    body="${response%$'\n'*}"
-
-    if [ "$code" != "202" ]; then
-        log_error "[$requested] FAILED to install '$ref' (HTTP ${code:-none}): $body"
+    # Returns as soon as Maison has accepted the install, which then runs detached.
+    if ! body="$(maison apps install "$ref" 2>&1)"; then
+        log_error "[$requested] FAILED to install '$ref': $body"
         continue
     fi
 
@@ -203,7 +149,7 @@ for raw_ref in "${REFS[@]}"; do
     # tile id and need not match the store id (the compose file's own `name:` wins).
     # Take it from the response rather than guessing it.
     project="$(echo "$body" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
-    [ -z "$project" ] && project="$ref_id"
+    [ -z "$project" ] && project="${ref##*/}"
 
     accepted=$((accepted + 1))
     installed="$installed $project"
@@ -226,7 +172,7 @@ deadline=$(( $(date +%s) + SETTLE_TIMEOUT ))
 pending="$installed"
 
 while [ -n "$pending" ] && [ "$(date +%s)" -lt "$deadline" ]; do
-    snapshot="$(api_get apps 2>/dev/null)"
+    snapshot="$(maison apps list 2>/dev/null)"
     if [ -z "$snapshot" ]; then
         sleep 5
         continue
