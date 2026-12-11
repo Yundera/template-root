@@ -99,6 +99,11 @@ ensure-gate-clients.sh
 # ensure-mesh-installed.sh mints the check token).
 ensure-maison-onboarding.sh
 
+# A Yundera migration order whose notice has passed (tools/migration-order.sh,
+# pcs-orchestrator doc/provider-migration.md). LAST: the move it starts holds
+# this self-check's lock for the whole run, so nothing may come after it.
+ensure-migration-order.sh
+
 # Retired at the switch to the stock mesh template (2026-10-01): this template's
 # own copies of the mesh, auth, maison and terminal stacks and of the scripts that
 # rendered and deployed them — ensure-mesh-stack.sh, ensure-authelia.sh,

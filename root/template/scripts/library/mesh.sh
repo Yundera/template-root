@@ -87,11 +87,13 @@ MESH_KEYS_EVERY_RUN="EMAIL SMTP_TO APPSTORE_URL OPERATOR_API SSLIP_ROUTES MESH_Z
 # refuse. MAISON_SETTINGS_OWNER is the name Maison shows on the settings the mesh
 # template manages for it ("Managed by Yundera": mail, feedback).
 #
-# The two MIGRATE_* keys plug this template into the mesh migrate.sh (its README,
+# The MIGRATE_* keys plug this template into the mesh migrate.sh (its README,
 # "Moving the box to another machine"): run this template's self-check on the
-# target after the mesh one (users, SSH, backups, user stacks), and hold this
+# target after the mesh one (users, SSH, backups, user stacks), hold this
 # template's lock on the source for the whole run so its nightly self-check does
-# not restart the apps the migration stopped.
+# not restart the apps the migration stopped, and refuse a target that anyone
+# but this box can still log in to (Yundera seals the targets it allocates,
+# pcs-orchestrator doc/provider-migration.md).
 mesh_constants() {
     cat <<EOF
 DATA_ROOT=/DATA
@@ -108,6 +110,7 @@ MESH_UPDATES_MANAGED_BY=Yundera
 MAISON_SETTINGS_OWNER=Yundera
 MIGRATE_TARGET_SELF_CHECK=$YND_TEMPLATE/scripts/self-check.sh
 MIGRATE_HOLD_LOCKS=/var/run/yundera-self-check.lock
+MIGRATE_REQUIRE_SEALED_TARGET=1
 EOF
 }
 

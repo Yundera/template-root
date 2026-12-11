@@ -103,7 +103,12 @@ services:
       #                       if signed by the trusted issuer, encrypted to a
       #                       one-time key, and addressed to this host
       #                       (pcs-orchestrator doc/identity-push.md)
-      ALLOWED_PATHS: "api/health,api/perf,api/bench,api/identity"
+      #   api/migration-order the operator's migration order (the box's migration
+      #                       public key, and the push of a signed order). Same
+      #                       guarantees as api/identity; the owner's own
+      #                       migration page (api/migration) stays behind the gate
+      #                       (pcs-orchestrator doc/provider-migration.md)
+      ALLOWED_PATHS: "api/health,api/perf,api/bench,api/identity,api/migration-order"
     # THE OIDC BACK-CHANNEL STAYS ON THE BOX, with nothing configured here.
     # auth-registrar answers /register with `internal_issuer_url: http://dex:5556`
     # beside the public issuer (INTERNAL_ISSUER_URL, auth stack), and AppShield
