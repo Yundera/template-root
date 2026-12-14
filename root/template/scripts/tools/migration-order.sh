@@ -6,7 +6,8 @@
 #   status                  {"mode","running","order","run"} for the admin app
 #   preflight               migrate.sh preflight against the order's target (JSON)
 #   start [--by owner|auto] start the stored order now
-#   run-due                 start it if the box is in auto mode and its notice has passed
+#   run-due                 start it if the box is in auto mode, or the order is granted,
+#                           and its notice has passed
 #   cancel                  cancel the order, and the run if one is going
 #   clear                   forget the order
 #
@@ -19,8 +20,15 @@
 # ORDER FILE ($ORDER_FILE, root 0600), written by `store`:
 #   {"jti","kind":"start","reason","target":"migration@<ip>","targetHostKey",
 #    "statusUrl","notBefore":<epoch>,"deadline":<epoch|0>,
+#    "grantRef":"<rid>","granted":"<rid>",
 #    "receivedAt":<epoch>,"state":"pending|started|cancelled",
 #    "startedAt":<epoch>,"startedBy":"auto|owner"}
+#
+# GRANTED ORDERS. "granted" is written by the admin app, never by Yundera: it
+# is the rid of the owner's permission (the Allow page, given when they asked
+# for the change in the dashboard) that covered this order when it arrived. A
+# granted order runs like an order on a box in auto mode, whatever
+# PROVIDER_MIGRATION says: the owner already said yes to this very move.
 #
 # Exit: 0 ok, 1 failed, 2 bad input, 3 no order, 75 a migration is already running.
 
@@ -106,7 +114,7 @@ cmd_run_due() {
     local nb now
     [ -s "$ORDER_FILE" ] || { echo "No migration order"; return 0; }
     [ "$(field .state)" = "pending" ] || { echo "Migration order already $(field .state)"; return 0; }
-    if [ "$(provider_migration_mode)" != "auto" ]; then
+    if [ "$(provider_migration_mode)" != "auto" ] && [ -z "$(field .granted)" ]; then
         echo "Migration order waiting for the owner's approval (PROVIDER_MIGRATION=approve)"
         return 0
     fi
