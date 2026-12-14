@@ -59,7 +59,7 @@ services:
       # End of sign-out (AppShield >= 5.1): after Dex has ended its session and the
       # back-channel has signed every gate out, hand the browser to the Local Account
       # logout, or Authelia's own 30-day session signs the user straight back in.
-      LOGOUT_REDIRECT_URL: "https://local-auth-${DOMAIN}/logout"
+      LOGOUT_REDIRECT_URL: "https://local-auth.${DOMAIN}/logout"
       # Discovery, the code exchange and the JWKS fetch go container to container;
       # the issuer string, the tokens and every URL the browser sees stay public.
       OIDC_INTERNAL_ISSUER_URL: "http://dex:5556"
@@ -202,9 +202,9 @@ services:
       # session before the gate's own logout. Authelia's cookie is what decides
       # whether the next sign-in asks for a password: while it stands, Dex re-runs
       # the connector and the user is back in without typing anything. It must be
-      # the BROWSER that calls it (the cookie is host-only on local-auth-${DOMAIN});
+      # the BROWSER that calls it (the cookie is host-only on local-auth.${DOMAIN});
       # Authelia sends no CORS headers, so the app fires a no-cors POST.
-      UPSTREAM_LOGOUT_URL: "https://local-auth-${DOMAIN}/api/logout"
+      UPSTREAM_LOGOUT_URL: "https://local-auth.${DOMAIN}/api/logout"
       # Box identity: links, support reports, Maison feedback. An identity push
       # can change DOMAIN before this container is recreated; the app prefers the
       # fresh value in .ynd.user.env (read through /yundera).
