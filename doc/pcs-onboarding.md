@@ -11,7 +11,7 @@ Status: **implemented.**
 | `onboarding.sh reset` (replay, terminal only) | ✅ implemented |
 | First-start wizard (`settings-center-app`) | ✅ implemented |
 | Provisioning-mail CTA (`pcs-orchestrator`) | ✅ implemented |
-| Slides: account + backup, "Skip for now" (settings-center-app 2.1.0) | ✅ implemented 2026-10-16, staging |
+| Slides: account + backup (settings-center-app 2.1.0) | ✅ implemented 2026-10-16; on demand only since 2.7.0 (2026-12-15): `?onboarding=account\|backup`, "Later" instead of "Skip for now", no 72 h reminder |
 | Maison redirect via the `onboarding` check_url setting (Maison 1.1.64, `ensure-maison-onboarding.sh`) | ⛔ dropped 2026-12-15: `ensure-maison-onboarding.sh` releases the setting |
 | Owner-chosen backup password (`tools/backup.sh`, engine 1.4.0 `probe`/`init`) | ✅ implemented 2026-10-16; still available, no longer required |
 | Deferred onboarding: host-minted initial backup password mailed by Maison, account claim as a Maison notification (`ACCOUNT_SETUP_URL`) | 🚧 2026-12-15, template side in place |
@@ -55,7 +55,7 @@ password in its environment.
 | Managed onboarding | **Path C** — SSO. The owner proves ownership via Yundera Login, whose owner gate is enforced server-side. No onboarding secret. |
 | Break-glass | **The Yundera support SSH key**, which already exists and is independent of the whole login chain. |
 | Entry point | One stable URL — `https://admin-${DOMAIN}` — that adapts to the claimed/unclaimed state. Not a single-use link, and not a dedicated route: the wizard gates the whole admin app shell. |
-| Enforcement | Soft. Since 2026-10-16 Maison redirects every page load to the admin app's slides while one is pending; each slide has "Skip for now" (back after 3 days). Nothing blocks using the box. See "Maison redirect and the slides". |
+| Enforcement | None since 2026-12-15: the owner lands on Maison, backups already run on a host-minted initial password, and Maison notifications (change the initial password; create your local account) link to where each step is finished. From 2026-10-16 to then, Maison redirected every page load to the slides while one was pending ("Maison redirect and the slides", superseded). |
 
 ---
 
