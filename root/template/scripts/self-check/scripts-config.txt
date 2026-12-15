@@ -47,9 +47,9 @@ ensure-yundera-user-data.sh
 # ensure-yundera-user-data.sh, which supplies the USER_JWT the
 # credentials call needs, and BEFORE ensure-mesh-installed.sh, whose stack-up is
 # Maison's first boot: a freshly provisioned box then finds its engine described
-# (/DATA/AppData/kopia/engine — waiting in needs-secret for the owner's password,
-# which nothing on the host ever mints) instead of coming up "not configured"
-# and waiting a day. They need Docker and nothing of the mesh template.
+# (/DATA/AppData/kopia/engine — on empty storage, a repository created with the
+# initial password ensure-backup-config.sh mints, which Maison mails to the owner)
+# instead of coming up "not configured" and waiting a day. They need Docker and nothing of the mesh template.
 #
 # ensure-backup-credentials.sh MUST run before ensure-backup-config.sh: it writes
 # the BACKUP_* values the second one renders. It does NOT call the API every night —

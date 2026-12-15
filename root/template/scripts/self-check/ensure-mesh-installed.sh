@@ -64,9 +64,9 @@ PREV_DOMAIN="$(mesh_env_get DOMAIN)"
 # through the mesh .env written just below, admin-app through the unified .env
 # ensure_secret mirrors into — then get the same value in the same run.
 ensure_secret FEEDBACK_TOKEN openssl rand -hex 32
-# Same reasoning for the onboarding check's bearer: admin-app reads it from the unified
-# .env (ensure-user-compose-stack-up.sh, below), Maison from its `onboarding_token`
-# secret, which ensure-maison-onboarding.sh sets from this value at the end of the run.
+# Same for the onboarding check's bearer: admin-app reads it from the unified .env
+# (ensure-user-compose-stack-up.sh, below). Maison no longer asks that route (no forced
+# redirect since 2026-12-15), but the route stays guarded by it.
 ensure_secret ONBOARDING_CHECK_TOKEN openssl rand -hex 32
 mesh_write_contract
 

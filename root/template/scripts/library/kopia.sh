@@ -52,7 +52,10 @@
 # repository with the password the OWNER chose, from repository.password.initial), the
 # `needsSecret` status field read from the needs-secret marker, and returns 14 instead of
 # 13 when `connect` is given the wrong password for an existing repository.
-# ensure-backup-config.sh depends on `probe`: it no longer mints a password.
+# ensure-backup-config.sh depends on `probe`: it mints the initial password only once the
+# probe says the storage is empty (again since 2026-12-15; from 2026-10-16 it minted none
+# and waited in needs-secret), and a box in needs-secret can still take the owner's own
+# password through `init` until then.
 ENGINE_IMAGE="ghcr.io/yundera/maison-kopia-engine:1.6.0"
 
 # The adapter binary inside that image. `docker exec` does not apply an image's own

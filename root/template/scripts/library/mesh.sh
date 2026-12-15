@@ -338,8 +338,7 @@ mesh_write_contract() {
         upsert_mesh_env "${kv%%=*}" "${kv#*=}"
     done < <(mesh_constants)
 
-    # Where the owner finishes setup: the onboarding wizard on the admin app (the
-    # same URL ensure-maison-onboarding.sh gates Maison to). The mesh registrar
+    # Where the owner finishes setup: the onboarding wizard on the admin app. The mesh registrar
     # hands it to every AppShield gate while Dex is absent for want of a connector
     # — an unclaimed box with Yundera Login off, or before ensure-connector-yundera.sh
     # has run — so the sign-in page links to it instead of a dead end. Derived
@@ -351,6 +350,10 @@ mesh_write_contract() {
         sep="-"
         [ "$(mesh_env_get PRIMARY_FORM_ACTIVE)" = dot ] && sep="."
         upsert_mesh_env SETUP_URL "https://admin$sep$value/"
+        # Where the owner claims the local account: the admin app's account step. The
+        # mesh template raises a Maison notification with a button to it (onboarding is
+        # deferred to notifications, not a forced redirect).
+        upsert_mesh_env ACCOUNT_SETUP_URL "https://admin$sep$value/?onboarding=account"
     fi
 
     # The mesh-router-nameserver zone (mesh template README, IP_ZONE). The mesh

@@ -8,12 +8,17 @@
 # /DATA/AppData/kopia/engine/ and runs the adapter. Maison never sees the JWT and
 # never talks to the backup space API.
 #
-# THE REPOSITORY PASSWORD IS THE OWNER'S (since 2026-10-16). Nobody generates it any more:
-# not this script, which used to mint one and leave Maison to mail it, and not Maison. A
-# fresh box stops at needs-secret and the repository is created by the engine's `init`
-# when the owner chooses a password (onboarding slide via tools/backup.sh, or Maison's
-# Backups settings). An existing box with repository.config + repository.password is
-# untouched by this: the steady-state branch below is the same as before.
+# THE INITIAL REPOSITORY PASSWORD IS MINTED HERE, ON EMPTY STORAGE ONLY (again since
+# 2026-12-15). From 2026-10-16 nothing generated one: a fresh box stopped at needs-secret
+# until the owner chose a password on the admin app's onboarding slide, and an owner who
+# skipped the slide had no backups at all. Now an empty space gets a random password and
+# a repository on the first run, so backups run from the first night. Maison mails that
+# password to the owner (the descriptor's `escrow: true`) as an initial one to change, and
+# keeps a warning notification open until they do (kopia change-password: the master key,
+# and so every snapshot, is unchanged). Storage that already holds a repository is never
+# given a minted password: the probe still sends it to needs-recovery. An existing box with
+# repository.config + repository.password is untouched by this: the steady-state branch
+# below is the same as before.
 #
 # IT RUNS THE ADAPTER, NOT KOPIA. Every engine-specific step this used to carry — the
 # create-or-connect dance, kopia's storage flag names, the endpoint URL that has to be
@@ -68,11 +73,11 @@
 # THE REBUILT BOX
 # ---------------
 # A box that has lost its disk arrives here with a backup space full of snapshots and
-# no repository password — the owner holds it (chosen by them, or, for a box set up
-# before 2026-10-16, the copy Maison mailed them). Creating a repository here would
-# initialise a SECOND one under the same prefix and leave the real backups invisible.
-# So a box with no password only ever PROBES: the engine's `probe` answers "existing"
-# and the box is marked as needing recovery; "empty" marks it needs-secret.
+# no repository password — the owner holds it (the copy Maison mailed them, or the one
+# they changed it to or chose). Creating a repository here would initialise a SECOND one
+# under the same prefix and leave the real backups invisible. So a box with no password
+# PROBES first: "existing" marks it as needing recovery, and only "empty" gets a minted
+# password and a new repository.
 #
 # RECOVERY IS THE USER'S, AND THIS SCRIPT ONLY KEEPS THE DOOR OPEN. There are two ways out
 # of needs-recovery, and neither runs here:
@@ -83,9 +88,10 @@
 #   - the user has lost the key and starts over: a reset of the space (onboarding slide,
 #     tools/backup.sh reset, or the Yundera dashboard) empties the prefix;
 #     ensure-backup-credentials.sh sees the space's resetAt and removes the marker, and
-#     the next run of this script probes an empty space and lands in needs-secret.
-# Needs-secret has one way out, also not here: the owner chooses a password and the
-# engine's `init` creates the repository.
+#     the next run of this script probes an empty space and mints a fresh password.
+# Needs-secret is only a box an older template (2026-10-16 to 2026-12-15) left waiting:
+# its next run here mints the password while the storage is still empty, unless the
+# owner's own password (the engine's `init`) came first.
 # What this script owes all of them is to keep everything else current while the box
 # waits — credentials.env still rotates, state.json and adapter.json are still written,
 # and connect.json always describes the storage — and to touch neither the password nor
@@ -122,7 +128,8 @@ CONNECT_FILE="$ENGINE_DIR/connect.json"
 REFRESH_MARKER="$ENGINE_DIR/needs-credentials"
 RECOVERY_MARKER="$ENGINE_DIR/needs-recovery"
 # The storage is reachable and empty, and the owner has not chosen a password yet. Written
-# here, removed by the engine's `init` when it creates the repository.
+# by the 2026-10-16..12-15 template, which minted no password; removed here when the
+# initial password is minted, or by the engine's `init` when the owner's comes first.
 SECRET_MARKER="$ENGINE_DIR/needs-secret"
 
 env_get() { "$ENV_MGR" get "$1" "$2" 2>/dev/null || echo ""; }
@@ -684,37 +691,38 @@ EOF
     chown "$PUID:$PGID" "$RECOVERY_MARKER" 2>/dev/null || true
 }
 
-# --- no password: probe, and wait for the owner -------------------------------
+# --- no password: probe, then mint on empty storage ---------------------------
 #
-# THE PASSWORD IS THE OWNER'S, AND THIS SCRIPT NEVER MAKES ONE. It used to mint a random
-# one here, create the repository with it, and leave Maison to mail a copy. A fresh box
-# now stops at "storage reachable and empty": the engine is described, the storage
-# credentials rotate, and the repository is created only when the owner picks a password
-# — on the onboarding slide (tools/backup.sh init) or in Maison's Backups settings. Both
-# end in the adapter's `init` verb, which reads that password from
-# repository.password.initial (written by Maison, removed by the engine on every path),
-# runs `repository create`, promotes the file to repository.password and removes the
-# needs-secret marker. See doc/pcs-onboarding.md › Backups.
+# ON EMPTY STORAGE THIS SCRIPT MINTS THE INITIAL PASSWORD and falls through to `connect`
+# below, which creates the repository with it — so backups run from the first night,
+# whether or not the owner ever opens the onboarding. Maison mails the password to the
+# owner (escrow, adapter.json) as an initial password to change, and keeps a warning
+# notification open until they change it (kopia change-password; the master key is
+# unchanged, so nothing already backed up is re-encrypted or lost).
+#
+# From 2026-10-16 to 2026-12-15 nothing minted one and an empty box waited in
+# needs-secret for the owner to pick a password; such a box, still empty, is minted on
+# its next run and leaves needs-secret here. The owner's own password still goes through
+# the adapter's `init` verb (tools/backup.sh init, Maison's Backups settings), which
+# reads it from repository.password.initial, runs `repository create`, promotes it to
+# repository.password and removes the needs-secret marker — possible only while no
+# password is on the box. See doc/pcs-onboarding.md › Backups.
 #
 # `probe` is what tells the two no-password cases apart, with no side effect on the
 # storage: a `repository connect` attempt with a throwaway password. "Not initialized"
 # is an empty space; "invalid password" is a repository someone else created.
 #
-#   empty      needs-secret. The marker is the host's account of the state, read by the
-#              adapter's `status` (needsSecret) and by tools/backup.sh. It keeps its first
-#              detectedAt while it stands.
-#   existing   needs-recovery, exactly the marker the old create path wrote on exit 13:
+#   empty      mint a password, remove any needs-secret marker an older template left,
+#              and fall through to `connect`, which creates the repository.
+#   existing   needs-recovery, exactly the marker the create path writes on exit 13:
 #              a rebuilt or re-created box. The owner restores with the old password, or
 #              starts over (a space reset, which ensure-backup-credentials.sh turns back
-#              into an empty space, so the next run lands in needs-secret).
+#              into an empty space, so the next run mints a fresh password).
 #
-# RE-PROBED ON EVERY RUN while the marker stands, rather than trusted. A second box on
-# the same space may create a repository while this one waits; `init` would then refuse
-# with 13 anyway, but turning the marker into needs-recovery here is what lets the slide
-# offer the restore it actually needs. A probe costs one connect attempt.
-#
-# The descriptor is written in both cases: an engine Maison cannot see is one whose
-# password form it cannot show.
+# THE PROBE STAYS FIRST, although `connect` would refuse with 13 on existing data anyway:
+# it answers without a password file being written, so a rebuilt box never holds a
+# minted password that opens nothing. The descriptor is written on the recovery path: an
+# engine Maison cannot see is one whose key-entry form it cannot show.
 if [ ! -f "$PASSWORD_FILE" ]; then
     if [ -f "$CONFIG_FILE" ]; then
         # A configuration with no password beside it is nothing this template writes: the
@@ -757,36 +765,58 @@ if [ ! -f "$PASSWORD_FILE" ]; then
         exit 0
     fi
 
-    if printf '%s' "$OUT" | grep -q '"storage"[[:space:]]*:[[:space:]]*"empty"'; then
-        if [ ! -f "$SECRET_MARKER" ]; then
-            cat > "$SECRET_MARKER" <<EOF
-{
-  "reason": "no-password",
-  "spaceId": "$BACKUP_SPACE_ID",
-  "prefix": "$BACKUP_PREFIX",
-  "detectedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-}
-EOF
-            chmod 644 "$SECRET_MARKER"
-            chown "$PUID:$PGID" "$SECRET_MARKER" 2>/dev/null || true
-            log_info "Backup space $BACKUP_SPACE_ID is empty - waiting for the owner to choose an encryption password"
-        fi
+    if ! printf '%s' "$OUT" | grep -q '"storage"[[:space:]]*:[[:space:]]*"empty"'; then
+        log_error "Unexpected answer from the engine's probe: $(engine_detail "$OUT")"
+        exit 1
+    fi
+
+    # A BOX AN OLDER TEMPLATE LEFT WAITING (needs-secret) is minted only once Maison can
+    # say what the password is. This script runs before ensure-mesh-installed.sh, so on
+    # the run that brings this change the box may still run a Maison older than 1.1.150:
+    # that one would mail the password as a plain "your key" — no "initial" receipt, so
+    # no notification asking the owner to change it, ever. Its `maison help` lacks the
+    # `incident` verb that came in the same release. Such a box stays in needs-secret one
+    # more run; the mesh installer later in this run brings the new Maison. A fresh box
+    # has no marker and no Maison yet (the stack comes up after this script), so it is
+    # minted at once.
+    if [ -f "$SECRET_MARKER" ] && docker inspect -f '{{.State.Running}}' maison-app 2>/dev/null | grep -q true \
+        && ! docker exec maison-app maison help 2>/dev/null | grep -q 'incident'; then
         write_adapter_descriptor
-        log_warn "Backups are waiting for the owner's encryption password (onboarding, or Maison > Settings > Backups)"
+        log_warn "Backup space $BACKUP_SPACE_ID is empty; the initial password is minted once Maison is 1.1.150 or later (next run)"
         exit 0
     fi
 
-    log_error "Unexpected answer from the engine's probe: $(engine_detail "$OUT")"
-    exit 1
+    # EMPTY STORAGE: mint the initial password.
+    #
+    # THE PASSWORD IS WRITTEN BEFORE THE CONNECT, NOT AFTER. Creating a repository
+    # initialises it and then connects to it, and the second half can fail on its own —
+    # a cache directory it cannot write, a network blip. The format blob is already in
+    # storage at that point, encrypted with the password we are holding, so discarding
+    # it on failure abandons a repository nobody can ever open again AND leaves storage
+    # non-empty, which makes every later run mistake the debris for the owner's real
+    # backups and refuse to touch the space forever.
+    #
+    # Writing first inverts the failure: the next run finds a password, takes the
+    # "password without a configuration" path below, and finishes the job. The file is
+    # removed again only in the one case where we learn the repository was never ours.
+    (
+        umask 077
+        printf '%s' "$(openssl rand -base64 33 | tr -d '\n')" > "$PASSWORD_FILE"
+    )
+    chmod 600 "$PASSWORD_FILE"
+    chown "$PUID:$PGID" "$PASSWORD_FILE" 2>/dev/null || true
+    MINTED_PASSWORD=1
+    # A box an older template left waiting in needs-secret leaves that state here.
+    rm -f "$SECRET_MARKER"
+    log_info "Backup space $BACKUP_SPACE_ID is empty - minted an initial repository password (Maison mails it to the owner)"
 fi
 
 # --- a password without a configuration ----------------------------------------
 #
-# Not reached by the current flow, which never writes repository.password without the
-# engine's `init` or `recover` writing repository.config with it. It is a box an older
-# template left half-done: a password it minted before a create that failed halfway.
-# The format blob may already be in storage, encrypted with exactly this password, so
-# the password is kept and `connect` (create-or-connect, idempotent) finishes the job.
+# Two ways here: the password just minted above on empty storage (MINTED_PASSWORD=1), or
+# one minted by an earlier run whose create failed halfway. In the second case the
+# format blob may already be in storage, encrypted with exactly this password, so the
+# password is kept and `connect` (create-or-connect, idempotent) finishes the job.
 #
 # --endpoint takes the URL as the credential API returned it. Reducing it to the
 # host[:port] kopia actually parses is the adapter's job, because only the adapter
@@ -807,7 +837,12 @@ if [ "$RC" -eq 0 ]; then
     chown "$PUID:$PGID" "$CONFIG_FILE" 2>/dev/null || true
     rm -f "$SECRET_MARKER"
     write_adapter_descriptor
-    log_success "Connected the backup repository (space $BACKUP_SPACE_ID)"
+    if [ "${MINTED_PASSWORD:-0}" = 1 ]; then
+        log_success "Created the backup repository for space $BACKUP_SPACE_ID"
+        log_warn "The initial repository password exists ONLY on this box until Maison mails the owner a copy"
+    else
+        log_success "Connected the backup repository (space $BACKUP_SPACE_ID)"
+    fi
     exit 0
 fi
 
@@ -818,12 +853,17 @@ fi
 # second repository under the same prefix would strand the first one's snapshots behind
 # a key nobody has.
 if [ "$RC" -eq 13 ] || [ "$RC" -eq 14 ]; then
-    # The password on disk is KEPT, as it always was on 13: 13 can also follow a connect
-    # that failed for another reason before the create found data, and then it may be
-    # the right one. It cannot loop: the recovery marker stops every later run before
-    # this point. If the owner resets the space instead of recovering,
-    # ensure-backup-credentials.sh moves it aside with the marker, so the fresh
-    # repository is created under a password the owner chooses.
+    # A password minted on THIS run opens nothing: the probe saw an empty space, and a
+    # second box on the same space created a repository in between. Remove it, or the
+    # next recovery attempt would try it instead of reporting the recoverable truth.
+    #
+    # A password from an earlier run is KEPT, as it always was on 13: 13 can also follow
+    # a connect that failed for another reason before the create found data, and then it
+    # may be the right one. It cannot loop: the recovery marker stops every later run
+    # before this point. If the owner resets the space instead of recovering,
+    # ensure-backup-credentials.sh moves it aside with the marker, so the next run mints
+    # a fresh password for the fresh repository.
+    [ "${MINTED_PASSWORD:-0}" = 1 ] && rm -f "$PASSWORD_FILE"
     write_recovery_marker
     # Maison must see the engine to offer key entry, and without this it would wait a
     # whole cycle for the next run to write the descriptor.

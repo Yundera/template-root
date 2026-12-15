@@ -12,8 +12,9 @@ Status: **implemented.**
 | First-start wizard (`settings-center-app`) | ✅ implemented |
 | Provisioning-mail CTA (`pcs-orchestrator`) | ✅ implemented |
 | Slides: account + backup, "Skip for now" (settings-center-app 2.1.0) | ✅ implemented 2026-10-16, staging |
-| Maison redirect via the `onboarding` check_url setting (Maison 1.1.64, `ensure-maison-onboarding.sh`) | ✅ implemented 2026-10-16, staging |
-| Owner-chosen backup password (`tools/backup.sh`, engine 1.4.0 `probe`/`init`) | ✅ implemented 2026-10-16, staging |
+| Maison redirect via the `onboarding` check_url setting (Maison 1.1.64, `ensure-maison-onboarding.sh`) | ⛔ dropped 2026-12-15: `ensure-maison-onboarding.sh` releases the setting |
+| Owner-chosen backup password (`tools/backup.sh`, engine 1.4.0 `probe`/`init`) | ✅ implemented 2026-10-16; still available, no longer required |
+| Deferred onboarding: host-minted initial backup password mailed by Maison, account claim as a Maison notification (`ACCOUNT_SETUP_URL`) | 🚧 2026-12-15, template side in place |
 
 This doc covers how a fresh PCS goes from "provisioned" to "the owner has a
 working login". It replaces the CasaOS first-run wizard, which disappeared with
@@ -412,7 +413,26 @@ Next.js app, is an OIDC client of Dex, and SSHes to the host as the `admin`
 sudoer — so it can invoke the claim with no new mounts, no new container, no new
 Caddy label, and no new certificate.
 
-### Maison redirect and the slides (2026-10-16)
+### Deferred onboarding: notifications, no redirect (2026-12-15)
+
+The forced redirect below is **dropped**. It made the slides a toll gate, and the backup
+slide could be skipped — which left a box with no backups at all, since nothing on the
+host created a password. Now nothing waits on the owner:
+
+- **Backups run from the first night** (see Backups below): the host mints the initial
+  repository password on empty storage, Maison mails it (escrow) as an initial password
+  to change, and keeps a warning notification open until the owner changes it.
+- **The local account** is offered by a Maison notification the mesh template raises
+  while the box is unclaimed, with a button to `ACCOUNT_SETUP_URL`
+  (`https://admin-<domain>/?onboarding=account`, written into the mesh `.env` by
+  `library/mesh.sh` `mesh_write_contract`, beside `SETUP_URL`).
+- **`ensure-maison-onboarding.sh` releases** Maison's managed `onboarding` setting every
+  run (and removes the legacy `maison/onboarding.json`), so every box converges to no
+  redirect. `ONBOARDING_CHECK_TOKEN` is still minted and handed to the admin app.
+
+The slides themselves stay in the admin app, reachable from those notifications.
+
+### Maison redirect and the slides (2026-10-16, superseded)
 
 Until 2026-10-16 enforcement was a click-through interstitial in Maison, armed only while
 the box was unclaimed (`maison/onboarding.json`, then a managed `{"url":…}` setting), and an
@@ -440,18 +460,27 @@ admin-app slides ──host verb──► tools/backup.sh / tools/onboarding.sh 
 - **Fallback.** A Maison ≤1.1.62 refuses the `check_url` shape (strict decode); the script
   then keeps the previous claimed/unclaimed `{url}` gate, reconciled every run.
 
-## Backups — the owner's password
+## Backups — an initial password, the owner's to change
 
-A fresh PCS starts with **no backup password and no repository**. The engine is installed
-and the storage credential is fetched, but `ensure-backup-config.sh` only *probes* the
-space (engine `probe`, no password) and never mints a password. The repository is created
-when the owner chooses one, on the backup slide or in Maison's Backups settings (engine
-`init`). The previous flow — a random password minted on the host and mailed by Maison —
-is gone; every box set up before it keeps its repository and password untouched.
+A fresh PCS **backs up from the first night**. `ensure-backup-config.sh` probes the space
+(engine `probe`, no password); on **empty** storage it mints a random initial password
+(`openssl rand -base64 33`, `repository.password`, 600), and `connect` creates the
+repository with it. Maison mails that password to the owner (the descriptor's
+`secret.escrow: true`) with a "change this initial password" message, and keeps a warning
+notification open until the owner changes it (engine `change-secret`, i.e. kopia
+change-password: the master key is unchanged, every snapshot stays readable). Storage that
+already holds a repository is never given a minted password: it goes to `needs-recovery`.
+
+History: until 2026-10-16 the host minted and Maison mailed, as now. From 2026-10-16 to
+2026-12-15 nothing minted a password: a fresh box waited in `needs-secret` until the owner
+chose one on the backup slide, and an owner who skipped it had no backups. A box still
+waiting there with empty storage gets its password minted on its next self-check. The
+owner can still choose their own password instead (`backup.sh init`, Maison's Backups
+settings) while a box is in `needs-secret`, which is now only that brief window.
 
 | State (`backup.sh status`) | On disk (`/DATA/AppData/kopia/engine/`) | Slide offers |
 |---|---|---|
-| `needs-secret` | `needs-secret` marker: storage reachable and empty | on/off + choose a password → `backup.sh init` |
+| `needs-secret` | `needs-secret` marker: storage reachable and empty (only a box an older template left; the next self-check mints) | on/off + choose a password → `backup.sh init` |
 | `needs-recovery` | `needs-recovery` marker: storage holds a repository, no password | restore with the old password (`backup.sh recover`), or start over (`backup.sh reset --confirm`) |
 | `ready` | `repository.config` | done (every existing box) |
 | `disabled` | `BACKUP_ENABLED=false` in `.pcs.env` | done (explicit choice) |
@@ -465,7 +494,8 @@ stdin, never through an argv or the environment. `reset` calls the orchestrator'
 (rate-limited, refused unless the box is in `needs-recovery`), then re-runs
 `ensure-backup-credentials.sh` until the new `resetAt` clears the recovery marker (bounded
 wait; otherwise the next self-check finishes it) and `ensure-backup-config.sh`, which
-probes the now-empty space: `needs-secret`.
+probes the now-empty space, mints a fresh initial password and creates the repository
+(Maison mails the new password).
 
 ---
 

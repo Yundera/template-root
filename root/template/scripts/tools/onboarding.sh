@@ -65,13 +65,10 @@ USERS_DB="$AUTH_ROOT/users_database.yml"
 ONBOARDING_ROOT="/DATA/AppData/yundera/onboarding"
 COMPLETED_MARKER="$ONBOARDING_ROOT/completed"
 
-# Maison's legacy first-run gate file (Maison without the CLI). Since 2026-10-16 Maison
-# asks the admin app on every navigation whether to show onboarding (the `onboarding`
-# check_url setting, ensure-maison-onboarding.sh), and the admin app answers from this
-# script's `status` — so claiming or resetting here takes effect on the very next page
-# load without re-running anything. The file is only removed on `run`, so a stale
-# copy cannot outlive the claim on a box still on the legacy gate; the self-check
-# reconciles that gate every run anyway.
+# Maison's legacy first-run gate file (Maison without the CLI). Since 2026-12-15 there is
+# no forced redirect at all: ensure-maison-onboarding.sh releases Maison's `onboarding`
+# setting and removes this file every run, and the account claim is offered by a Maison
+# notification (ACCOUNT_SETUP_URL). `run` still removes the file, harmlessly.
 MAISON_ONBOARDING="/DATA/AppData/maison/onboarding.json"
 
 ENV_MGR="$YND_TEMPLATE/scripts/tools/env-file-manager.sh"

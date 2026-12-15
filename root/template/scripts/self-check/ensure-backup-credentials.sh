@@ -203,11 +203,11 @@ need_refresh() {
         return 0
     fi
 
-    # A box in needs-secret does NOT ask every run. Its storage is empty, so there is no
-    # reset to learn about, and its credential follows the ordinary expiry rules below —
-    # while the owner takes days or weeks to choose a password, it must not burn a mint
-    # per self-check. ensure-backup-config.sh re-probes it every run instead, and a probe
-    # the storage refuses arms the refresh marker like any other refusal.
+    # A box in needs-secret (left by a 2026-10-16..12-15 template; ensure-backup-config.sh
+    # now mints its password on the next probe of empty storage) does NOT ask every run.
+    # Its storage is empty, so there is no reset to learn about, and its credential follows
+    # the ordinary expiry rules below. A probe the storage refuses arms the refresh marker
+    # like any other refusal.
 
     if [ -f "$REFRESH_MARKER" ]; then
         log_info "Refresh marker present - the engine was refused by the storage"
@@ -399,8 +399,8 @@ esac
 #
 #   - IN needs-recovery, with resetAt newer than the marker's detectedAt: the repository
 #     this box could not open is the one that was erased. Remove the marker;
-#     ensure-backup-config.sh runs next, probes an empty space and writes needs-secret, and
-#     the owner chooses the new password (the engine's `init`). A resetAt OLDER than the
+#     ensure-backup-config.sh runs next, probes an empty space, mints a fresh initial
+#     password and creates the repository (Maison mails the password). A resetAt OLDER than the
 #     marker means the box hit a repository created after that reset — another box's,
 #     live — and it stays put.
 #
@@ -410,9 +410,9 @@ esac
 #     now describe nothing, and kept in place they would make ensure-backup-config.sh
 #     take the steady-state branch and fail `status` forever. Move both aside — renamed,
 #     never deleted: the password is the one thing that could still read a repository if
-#     this reading of events were ever wrong — and let config probe again, which lands in
-#     needs-secret. A needs-secret marker left from before is removed too, so the state
-#     the box reports is the one that probe establishes, with a fresh detectedAt.
+#     this reading of events were ever wrong — and let config probe again, which mints a
+#     fresh password on the now-empty space. A needs-secret marker left from before is
+#     removed too, so the state the box reports is the one that probe establishes.
 #
 #   - NOTHING RECORDED YET: only record. A box upgrading onto this template must never act
 #     on a reset it did not live through: its repository may well have been created after
@@ -428,8 +428,8 @@ STORED_RESET_AT="$(env_get BACKUP_RESET_AT "$STACK_ENV")"
 # The user chose another space for this box in the dashboard. The repository this box
 # held lives in the OLD space: its config and password describe nothing in the new one.
 # Moved aside (renamed, never deleted, as for a reset) and the needs-* markers dropped,
-# so ensure-backup-config.sh probes the new space from scratch: an empty one asks the
-# owner for a password (needs-secret), one that holds backups asks for its key
+# so ensure-backup-config.sh probes the new space from scratch: an empty one gets a
+# freshly minted password and repository, one that holds backups asks for its key
 # (needs-recovery). resetAt is the OLD space's history and is not compared: the reset
 # branch below is skipped and the new space's value is recorded as is.
 STORED_SPACE_ID="$(env_get BACKUP_SPACE_ID "$STACK_ENV")"

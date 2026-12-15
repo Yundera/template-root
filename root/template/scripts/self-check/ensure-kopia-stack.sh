@@ -90,10 +90,12 @@ esac
 #                          The UI stays out of the `ui` profile (see the compose) until
 #                          `recover` writes repository.config. The next run then adds it.
 #   needs-secret           THE ENGINE ALONE, for the same reason. The storage is empty and
-#                          the owner has not chosen a password yet, so there is nothing
-#                          for the UI to open. The engine runs the adapter's `init` when
-#                          they do (Maison, or tools/backup.sh init, which re-runs this
-#                          script right after so the UI follows at once).
+#                          has no password yet, so there is nothing for the UI to open.
+#                          Only a box an older template left waiting is here:
+#                          ensure-backup-config.sh now mints the password on its next
+#                          run, unless the owner's own `init` comes first (Maison, or
+#                          tools/backup.sh init, which re-runs this script right after so
+#                          the UI follows at once).
 #   neither                nothing. No credentials yet, or the probe failed:
 #                          ensure-backup-config.sh retries it next cycle, and an engine
 #                          with no repository to serve would hold its capabilities for
