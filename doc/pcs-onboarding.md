@@ -430,7 +430,10 @@ host created a password. Now nothing waits on the owner:
   run (and removes the legacy `maison/onboarding.json`), so every box converges to no
   redirect. `ONBOARDING_CHECK_TOKEN` is still minted and handed to the admin app.
 
-The slides themselves stay in the admin app, reachable from those notifications.
+Since settings-center-app 2.8.0 the admin app keeps **one page, the local account**
+(username fixed to `LOCAL_ADMIN_USER`, `admin` by default), reachable from the
+local-account notification. The backup slide is gone: the initial password's
+notification opens Maison's own change-password dialog instead.
 
 ### Maison redirect and the slides (2026-10-16, superseded)
 
