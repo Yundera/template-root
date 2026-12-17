@@ -155,10 +155,11 @@ services:
     volumes:
       # Gate state under /data: persisted login sessions (sessions.json). Without this
       # mount a container recreate logs everyone out regardless of
-      # SESSION_DURATION_HOURS. Lives inside the stack's own folder — deploy-stack.sh
-      # only ever writes docker-compose.yml, .env and .icon.* there, so it never
-      # disturbs this.
-      - /DATA/AppData/kopia/gate-data:/data
+      # SESSION_DURATION_HOURS. A named volume (doc/volumes.md): semi-transient, never
+      # backed up, left behind by a migration. Until 2026-12 it was the bind
+      # /DATA/AppData/kopia/gate-data, copied across by
+      # migrations/2026-12-17-10-semi-transient-volumes.sh.
+      - gate-data:/data
     depends_on:
       - kopia-app
     networks:
@@ -450,6 +451,10 @@ networks:
   pcs:
     name: pcs
     external: true
+
+# Semi-transient state (doc/volumes.md).
+volumes:
+  gate-data:   # the kopia gate's sessions
 
 # Tiles the stack in Maison's System grid.
 #

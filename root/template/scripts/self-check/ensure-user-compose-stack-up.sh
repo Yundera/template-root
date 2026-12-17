@@ -56,27 +56,12 @@ source "$COMPOSE_DIR/template/scripts/library/secrets.sh"
 # re-logins. RECOVERY: nothing to back up; a lost secret is re-minted here.
 ensure_secret ADMIN_ASSERTION_SECRET openssl rand -hex 32
 
-# The gate persists its sessions here (sessions.json), so the directory exists
-# before the stack comes up — beside the app's own /app/data bind, and inside
-# backups of /DATA/AppData/yundera.
-#
-# AND IT IS CHOWNED, which is the part that is not cosmetic. The gate container
-# runs as 65534 (pinned in docker-compose.yml next to the bind) and saves through
-# a temp file in this directory, so it needs the DIRECTORY writable. Whoever
-# created it first — Docker as root, or a self-check invoked from the admin
-# container as uid 1000 — decided that, and got it wrong on wisera: every login
-# logged "[session] save failed: permission denied" and the gate's 720h session
-# TTL was fiction, because a gate that cannot persist sessions loses them all on
-# every restart. The dashboard is the one app where that is most visible: it
-# fronts onboarding, and it is restarted by every compose action it performs.
-#
-# Recursive: it must also fix a sessions.json a previous, differently-owned run
-# left behind. Non-fatal — a failed chown costs session persistence, not the
-# dashboard.
-GATE_UID=65534
-mkdir -p "$COMPOSE_DIR/admin/gate-data"
-chown -R "$GATE_UID:$GATE_UID" "$COMPOSE_DIR/admin/gate-data" 2>/dev/null \
-    || log_warn "Could not chown admin/gate-data to $GATE_UID; the gate will not persist sessions"
+# The gate's sessions are a named volume (yundera_admin-gate-data, doc/volumes.md);
+# admin-app's own admin/ folder stays a bind mount. Nothing to create or chown here: a new volume
+# takes the image's /data, which AppShield ships owned by the gate's 65534, and
+# migrations/2026-12-17-10-semi-transient-volumes.sh handed the carried-over one to
+# 65534. Before that, this step chowned admin/gate-data on every run, because a
+# directory left to Docker or to uid 1000 signed the owner out on every restart.
 
 # `pcs` is external here and created by nobody's compose — normally the mesh
 # stack's deploy has made it by now, but this must not depend on that.

@@ -192,3 +192,42 @@ stack_compose() {
     [ -f "$dir/docker-compose.override.yml" ] && files+=(-f "$dir/docker-compose.override.yml")
     docker compose --project-directory "$dir" "${files[@]}" "$@"
 }
+
+# --- Named volumes: semi-transient state (doc/volumes.md) --------------------------
+#
+# Same rule as the mesh template (its doc/volumes.md): state that rebuilds itself or
+# costs no more than a sign-in lives in a named volume, not under /DATA/AppData, which
+# is what backups and migrations carry. Compose names a project's volume
+# <project>_<key>.
+
+# Carry a bind-mounted directory into the named volume that replaces it:
+#   adopt_dir_into_volume <project> <key> <src-dir>
+#
+# For the migration that ships the compose change, so the first `up` on the new file
+# finds the state it had. A no-op when the volume exists (adopted already, or created
+# by compose on a fresh box) or the source holds nothing. The source is left in place;
+# a later release removes it. Created with compose's labels so compose adopts it
+# without a warning; copied on the host into the volume's Mountpoint, whose root takes
+# the source directory's owner and mode. A failed copy removes the volume again.
+# The mesh template's library/common.sh has the same helper; keep them in step.
+adopt_dir_into_volume() {
+    local project="$1" key="$2" src="$3"
+    local vol="${project}_${key}" dst
+
+    docker volume inspect "$vol" >/dev/null 2>&1 && return 0
+    [ -d "$src" ] && [ -n "$(ls -A "$src" 2>/dev/null)" ] || return 0
+
+    docker volume create --label "com.docker.compose.project=$project" \
+        --label "com.docker.compose.volume=$key" "$vol" >/dev/null || return 1
+    dst="$(docker volume inspect -f '{{.Mountpoint}}' "$vol" 2>/dev/null)"
+    if [ -n "$dst" ] && [ -d "$dst" ] \
+        && cp -a "$src/." "$dst/" \
+        && chown "$(stat -c '%u:%g' "$src")" "$dst" \
+        && chmod "$(stat -c '%a' "$src")" "$dst"; then
+        echo "Copied $src into volume $vol"
+        return 0
+    fi
+    echo "ERROR: could not copy $src into volume $vol" >&2
+    docker volume rm "$vol" >/dev/null 2>&1 || true
+    return 1
+}

@@ -32,11 +32,11 @@ services:
     container_name: admin
     hostname: admin
     restart: unless-stopped
-    # The image's own default, written down HERE because something on the host has
-    # to chown the gate-data bind below to match it, and an image repin must not
-    # be able to silently move the target (ensure-user-compose-stack-up.sh chowns to
-    # this exact uid). The maison and kopia gates pin "0:0" instead; this one stays
-    # unprivileged — it needs to write nothing but its own session file.
+    # The image's own default, written down HERE so an image repin cannot silently
+    # change who must own the gate-data volume below: a new volume takes the image's
+    # /data, which AppShield ships owned by 65534, and the migration that carried the
+    # old bind across hands it to 65534 too. The maison and kopia gates pin "0:0"
+    # instead; this one stays unprivileged — it writes nothing but its session file.
     user: "65534:65534"
     cpu_shares: 40
     mem_limit: 128m
@@ -138,17 +138,17 @@ services:
     volumes:
       # Gate state: persisted sessions (sessions.json). Without this mount a
       # container recreate signs everyone out regardless of SESSION_DURATION_HOURS.
-      # Beside the app's own /app/data, outside the rsync'd stack tree.
+      # A named volume (doc/volumes.md): semi-transient, not backed up, left behind by
+      # a migration. Until 2026-12 it was the bind admin/gate-data, copied across by
+      # migrations/2026-12-17-10-semi-transient-volumes.sh.
       #
       # OWNERSHIP IS LOAD-BEARING: the gate runs as 65534 (pinned above) and writes
       # sessions.json through a temp file in this directory, so it needs the DIR
-      # writable, not just the file. ensure-user-compose-stack-up.sh chowns it. Found
-      # on wisera 2026-09-28 owned 1000:1000 with a 0600 sessions.json from
-      # 2026-08-19: every login logged "[session] save failed: permission denied"
-      # and the 720h SESSION_DURATION_HOURS above was fiction for this one app —
+      # writable, not just the file. Found on wisera 2026-09-28 with the bind owned
+      # 1000:1000: every login logged "[session] save failed: permission denied" and
       # each gate restart silently signed the owner out.
-      - type: bind
-        source: /DATA/AppData/yundera/admin/gate-data
+      - type: volume
+        source: admin-gate-data
         target: /data
     expose:
       - "80"
@@ -245,9 +245,12 @@ services:
         source: /DATA/AppData/yundera
         target: /yundera
         read_only: true
-      # The app's OWN writable state (identity-state.json: the last identity push
-      # applied). The gate's state sits beside it in gate-data/ (see the gate
-      # above). Outside the rsync'd template subtree.
+      # The app's OWN writable state. A bind mount on purpose (doc/volumes.md): beside
+      # identity-state.json (harmless to lose) it holds migration-grants.json, the
+      # permissions the owner gave for migration requests, and migration-orders.json,
+      # the log that keeps a re-pushed migration order from running twice. Both must
+      # travel with the box. The gate's sessions are a named volume (see above), so
+      # the old gate-data/ folder inside this one is no longer read.
       - type: bind
         source: /DATA/AppData/yundera/admin
         target: /app/data
@@ -293,6 +296,11 @@ networks:
   pcs:
     name: pcs
     external: true
+
+# Semi-transient state (doc/volumes.md): kept across restarts, never backed up, left
+# behind by a migration.
+volumes:
+  admin-gate-data:   # the admin gate's sessions
 
 x-casaos:
   main: admin

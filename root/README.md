@@ -194,7 +194,7 @@ docker logs admin | tail
 | Symptom | Cause |
 |---|---|
 | Settings authenticates nobody | `ADMIN_ASSERTION_SECRET` empty in `.env` — `ensure-user-compose-stack-up.sh` mints it before `up` |
-| Owner signed out on every gate restart, `[session] save failed: permission denied` | `admin/gate-data` not owned by 65534 — `ensure-user-compose-stack-up.sh` chowns it |
+| Owner signed out on every gate restart, `[session] save failed: permission denied` | the `yundera_admin-gate-data` volume not owned by 65534 — `chown -R 65534:65534 "$(docker volume inspect -f '{{.Mountpoint}}' yundera_admin-gate-data)"` |
 | No "Yundera Login" button | Disabled, missing `USER_JWT`, registration failed or issuer down — the log line from `ensure-connector-yundera.sh` says which |
 | Settings tile links to a literal `https://admin-${DOMAIN}/` | Maison read `x-casaos` — it never interpolates; `x-compose-app.webui-host` is the one field it substitutes |
 | A value edited in `.env` reverts | `.env` is generated — edit `.pcs.env` / `.pcs.secret.env` / `.ynd.user.env` |

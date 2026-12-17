@@ -29,19 +29,27 @@ up another way), and a stack that skips must hold no persistent data.
   that runs `down` must keep that in mind. This is why kopia-engine's `/run/maison-ops` is a
   `tmpfs`, not a named volume (see the comment in `stacks/kopia/docker-compose.yml`).
 
-## Current state (2026-12-17)
+## Where each stack stands
 
-| Stack | Path | Kind | Mount today | Matches policy |
-|---|---|---|---|---|
-| yundera | `admin/gate-data` | semi-transient (gate sessions) | bind | **no**: named volume (mind the 65534 ownership note in the compose) |
-| yundera | `admin` → `/app/data` | semi-transient (`identity-state.json`, last identity push applied; the orchestrator re-pushes) | bind | **no**: named volume |
-| yundera | `/DATA/AppData/yundera` → `/yundera` `:ro` | template tree and env files, read for display | bind `:ro` | yes |
-| yundera | docker socket, `/etc/localtime` | host interfaces | bind | yes |
-| kopia | `gate-data` | semi-transient (gate sessions) | bind | **no**: named volume |
-| kopia | `/DATA` (kopia-app, kopia-engine) | host interface: reads every app's data, writes restores | bind (`rshared`) | yes |
-| kopia | engine `cache/`, `logs/` under `/DATA/AppData/kopia` | semi-transient | bind (through `/DATA`), excluded from backup | acceptable: it sits inside the `/DATA` host mount |
-| kopia | `/run/maison-ops` | scratch | `tmpfs` | yes |
+Aligned on 2026-12-17 (`scripts/migrations/2026-12-17-10-semi-transient-volumes.sh` copies
+the old directories into the new volumes; they stay behind, unread, until a later release
+removes them).
 
-Both stacks declare `backup: skip` and, under this policy, hold no persistent data of their
-own. The box's real configuration (`.pcs.env`, `.pcs.secret.env`) is written by the
-orchestrator at provisioning and re-delivered by it, not restored from a backup.
+| Stack | Path / volume | Kind | Mount |
+|---|---|---|---|
+| yundera | `yundera_admin-gate-data` | semi-transient (admin gate sessions, uid 65534) | named volume |
+| yundera | `admin/` → admin-app `/app/data` | **persistent**: `migration-grants.json` (the owner's permissions for migration requests), `migration-orders.json` (keeps a re-pushed order from running twice); also `identity-state.json` (harmless to lose) | bind, carried by a migration, **not backed up** (the stack skips) |
+| yundera | `/DATA/AppData/yundera` → `/yundera` | template tree and env files, read for display | bind `:ro` |
+| yundera | docker socket, `/etc/localtime` | host interfaces | bind |
+| kopia | `kopia_gate-data` | semi-transient (kopia gate sessions) | named volume |
+| kopia | `/DATA` (kopia-app, kopia-engine) | host interface: reads every app's data, writes restores | bind (`rshared`) |
+| kopia | engine `cache/`, `logs/` under `/DATA/AppData/kopia` | semi-transient, inside the `/DATA` host mount | bind, excluded from backup |
+| kopia | `/run/maison-ops` | scratch | `tmpfs` |
+
+Both stacks declare `backup: skip`. The kopia stack holds no persistent data. The yundera
+stack holds one piece, admin-app's `admin/` folder: it travels with a box migration (a bind
+mount under `/DATA`) but is **not backed up**, an open gap against the policy. The box's
+real configuration (`.pcs.env`, `.pcs.secret.env`) is written by the orchestrator at
+provisioning and re-delivered by it, not restored from a backup. The persistent state a
+PCS does hold on the platform side (the local account, Dex's registered clients) is in the
+mesh template's auth stack, which is backed up.
