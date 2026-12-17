@@ -99,7 +99,7 @@ runs mesh scripts — the whole contract is `template/scripts/library/mesh.sh`:
 
 - **Every run** (Yundera is the source of truth): `EMAIL SMTP_TO APPSTORE_URL
   OPERATOR_API SSLIP_ROUTES MESH_ZONE_CERTS` (each only when a source states it:
-  the demo sets `SSLIP_ROUTES=off` and `MESH_ZONE_CERTS=gateway`), plus PCS constants (`DATA_ROOT=/DATA`,
+  the demo sets `SSLIP_ROUTES=off` and `MESH_ZONE_CERTS=gateway`), plus PCS constants (only where they differ from the mesh default:
   `PUBLIC_IP_MODE=interface`, `BRAND_NAME`, `DEX_THEME_SRC` → this template's
   `dex-theme/`, `PLATFORM_PROJECTS`, …).
 - **Seed once** (then the mesh's own): default app, `LOCAL_ADMIN_USER`, and the secrets

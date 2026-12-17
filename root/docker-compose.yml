@@ -213,7 +213,7 @@ services:
       PUBLIC_IP: ${PUBLIC_IP}
       # Yundera control plane base URL: the support SSH key, the default identity
       # issuer (${OPERATOR_API}/auth) and the subscription dashboard link.
-      OPERATOR_API: ${OPERATOR_API}
+      OPERATOR_API: ${OPERATOR_API:-}
       # Optional per-PCS override of the support-report recipient; set it in
       # .pcs.env. Empty = support@yundera.com.
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}

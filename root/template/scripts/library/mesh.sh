@@ -75,7 +75,9 @@ MESH_ENV_MGR="$YND_TEMPLATE/scripts/tools/env-file-manager.sh"
 MESH_KEYS_EVERY_RUN="EMAIL SMTP_TO APPSTORE_URL OPERATOR_API SSLIP_ROUTES MESH_ZONE_CERTS"
 
 # Constants: what a PCS is, in the mesh template's own knobs (its README,
-# "Configuration (.env keys)"). EMAIL_SYNC=false because on a PCS the
+# "Configuration (.env keys)"). Only keys that differ from the mesh default:
+# DATA_ROOT=/DATA and PUID/PGID=1000 are its defaults, and the mesh
+# ensure-env-valid.sh deletes a line that states them. EMAIL_SYNC=false because on a PCS the
 # orchestrator's EMAIL is authoritative and upserted above; the mesh template's
 # backend lookup would otherwise write its own value back on every run.
 #
@@ -96,9 +98,6 @@ MESH_KEYS_EVERY_RUN="EMAIL SMTP_TO APPSTORE_URL OPERATOR_API SSLIP_ROUTES MESH_Z
 # pcs-orchestrator doc/provider-migration.md).
 mesh_constants() {
     cat <<EOF
-DATA_ROOT=/DATA
-PUID=1000
-PGID=1000
 PUBLIC_IP_MODE=interface
 BRAND_NAME=Yundera
 DEX_THEME_SRC=$YND_TEMPLATE/dex-theme
