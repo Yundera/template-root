@@ -48,6 +48,8 @@ if [ "$old_uid" != "$TARGET_UID" ] && ! getent passwd "$TARGET_UID" >/dev/null; 
     groupmod -g "$TARGET_UID" "$PCS_USER"
     usermod -u "$TARGET_UID" "$PCS_USER"
     # Nothing but the template is under /DATA yet, and all of it is pcs's.
-    chown -R --from="$old_uid" "$PCS_USER:$PCS_USER" /DATA "/home/$PCS_USER"
+    chown -R --from="$old_uid" "$PCS_USER:$PCS_USER" /DATA
+    # No --from here: usermod has already changed the home's owner, not its group.
+    chown -R "$PCS_USER:$PCS_USER" "/home/$PCS_USER"
     echo "→ Moved '$PCS_USER' from UID $old_uid to $TARGET_UID"
 fi
