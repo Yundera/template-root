@@ -8,7 +8,7 @@ Listed in execution order from `scripts-config.txt`.
 
 | Script | Purpose |
 |--------|---------|
-| `ensure-host-users.sh` | Retires the provider image's own account (`tools/retire-image-user.sh`: bootstrap SSH key off, `debian` removed), creates the `pcs` sudoer (UID 1000) and its directory structure, makes every script executable and pcs-owned, and configures the `admin` maintenance sudoer (key-only login, NOPASSWD sudo) |
+| `ensure-host-users.sh` | On a new PCS, removes the provider image's own account and its bootstrap SSH key (`tools/retire-image-user.sh`); creates the `pcs` sudoer (UID 1000) and its directory structure, makes every script executable and pcs-owned, and configures the `admin` maintenance sudoer (key-only login, NOPASSWD sudo) |
 | `ensure-support-key.sh` | Authorises the operator's support SSH key — opt-in, only when `ENSURE_SUPPORT_KEY=true` in `.pcs.env` (`library/support-key.sh`) |
 | `ensure-template-sync.sh` | Downloads `UPDATE_URL`, runs migrations from the new tree, then rsyncs `template/` over `/DATA/AppData/yundera/template/` |
 | `ensure-outbound-ip-family.sh` | Prefers IPv4 for dual-stack outbound connections (gai.conf) — the GHCR IPv6 path is unreliable |
