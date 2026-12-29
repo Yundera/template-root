@@ -24,6 +24,12 @@ YND_TEMPLATE="$YND_ROOT/template"
 
 PCS_USER="pcs"
 
+# The provider image's own account sits on UID 1000 and carries the bootstrap SSH
+# key: take the key off, and free the UID for pcs. Never fatal: a box where it
+# cannot be done yet still needs the accounts below, and the next run retries.
+"$YND_TEMPLATE/scripts/tools/retire-image-user.sh" \
+    || echo "WARN: the image's own account could not be retired; retried on the next self-check"
+
 # Create user if it doesn't exist.
 #
 # Pin to UID 1000 when that UID is free. Yundera's app composes hardcode
@@ -36,8 +42,8 @@ PCS_USER="pcs"
 # + 1, not smallest-free) and the chown of /DATA below leaves all app data
 # at UID 1100 — postgres/filebrowser then fail with "Permission denied"
 # because their container processes still run as PUID=1000.
-# Falling back to default useradd if UID 1000 is taken keeps this safe on
-# images that have a pre-existing user there (e.g. some cloud-init defaults).
+# UID 1000 is normally free here: retire-image-user.sh above removed the image's
+# own account. The fallback covers one it kept (the owner uses it).
 PCS_TARGET_UID=1000
 if ! id "$PCS_USER" &>/dev/null; then
     echo "→ Creating user $PCS_USER"

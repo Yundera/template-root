@@ -8,6 +8,12 @@ source ${SCRIPT_DIR}/library/common.sh
 
 log "=== Starting final user hand over ==="
 
+# Everything until the matching `unset` is the first run on a fresh host:
+# self-check-reboot.sh fails loud instead of masking errors with `|| true` (its
+# default reboot-cron behavior, where limping is fine), and retire-image-user.sh
+# knows that any key on the image's account is the bootstrap key.
+export PCS_PROVISIONING=1
+
 # basic permission and execution setup
 chmod +x $SCRIPT_DIR/self-check/ensure-host-users.sh
 execute_script_with_logging  $SCRIPT_DIR/self-check/ensure-host-users.sh
@@ -17,19 +23,16 @@ execute_script_with_logging  $SCRIPT_DIR/self-check/ensure-host-users.sh
 rm -f /DATA/AppData/yundera/.provisioning-in-progress
 log "Removed provisioning-in-progress marker"
 
-# First run the full self-check process. Export PCS_PROVISIONING so
-# self-check-reboot.sh fails loud on first-run instead of masking errors
-# with `|| true` (its default reboot-cron behavior, where limping is fine).
+# First run the full self-check process.
 chmod +x $SCRIPT_DIR/self-check-reboot.sh
-export PCS_PROVISIONING=1
 execute_script_with_logging "$SCRIPT_DIR/self-check-reboot.sh"
 unset PCS_PROVISIONING
 
-# Drop the orchestrator's create-time bootstrap ("perso") key from /root.
+# Drop the orchestrator's create-time bootstrap ("perso") key from the host.
 # One-shot at handover — root SSH is only needed during provisioning.
 execute_script_with_logging "$SCRIPT_DIR/tools/clear-root-ssh-keys.sh"
 
-# Verify the SSH-key handover posture: root must hold no key, and admin must
+# Verify the SSH-key handover posture: no account but admin holds a key, and admin must
 # hold the API-sourced support key when the owner opted in to it
 # (ENSURE_SUPPORT_KEY=true — off by default; a box that did not opt in is
 # handed over with no operator key at all).

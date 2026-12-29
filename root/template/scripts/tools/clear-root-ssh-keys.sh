@@ -1,5 +1,5 @@
 #!/bin/bash
-# Clear /root/.ssh/authorized_keys — one-shot at handover.
+# Clear the bootstrap SSH key from every account — one-shot at handover.
 #
 # The host provider creates the machine with the orchestrator's bootstrap
 # ("perso") key in /root/.ssh/authorized_keys (contabo-middleware creates the
@@ -8,6 +8,11 @@
 # if the owner opted in to it (ENSURE_SUPPORT_KEY=true) — goes through the
 # `admin` sudoer's API-sourced support key (ensure-support-key.sh), so
 # root's bootstrap key is no longer needed and is dropped here.
+#
+# Not only root's: cloud-init installs the same key on the image's default user
+# (`debian`, `ubuntu`), a passwordless sudoer. Until 2026-12-29 that copy stayed.
+# At this point no owner has touched the box, so every key outside `admin` is the
+# bootstrap key.
 #
 # Deliberately a one-shot invoked from os-init.sh, NOT a recurring
 # self-check: after handover the box belongs to the user, who is free to
@@ -21,7 +26,6 @@ if [ -f /.dockerenv ]; then
     exit 0
 fi
 
-ROOT_KEYS="/root/.ssh/authorized_keys"
 ADMIN_KEYS="/home/admin/.ssh/authorized_keys"
 
 # Precondition: the replacement credential must already exist.
@@ -65,7 +69,12 @@ else
     after="support key not opted in, no operator SSH access remains"
 fi
 
-if [ -s "$ROOT_KEYS" ]; then
-    : > "$ROOT_KEYS"
-    echo "Cleared $ROOT_KEYS - bootstrap key dropped; $after"
-fi
+while IFS=: read -r name _ _ _ _ home _; do
+    [ "$name" != "admin" ] || continue
+    for f in "$home/.ssh/authorized_keys" "$home/.ssh/authorized_keys2"; do
+        if [ -s "$f" ]; then
+            : > "$f"
+            echo "Cleared $f - bootstrap key dropped; $after"
+        fi
+    done
+done < <(getent passwd)

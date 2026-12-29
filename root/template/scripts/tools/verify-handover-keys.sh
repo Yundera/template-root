@@ -7,16 +7,17 @@
 #     (API-sourced), the orchestrator's only way back in after handover.
 #     When not opted in (the default): not checked — no operator key is
 #     the intended posture.
-#   - /root/.ssh/authorized_keys        — empty/absent: the create-time
-#     bootstrap ("perso") key has been cleared by clear-root-ssh-keys.sh.
+#   - every other account's authorized_keys — empty/absent, root's and the
+#     image's default user's included: the create-time bootstrap ("perso") key
+#     has been cleared by clear-root-ssh-keys.sh.
 #
 # This is a final gate, not a fixer: ensure-support-key.sh installs
 # the support key during the self-check pass, and clear-root-ssh-keys.sh
-# (run by os-init.sh just before this) drops root's key. If either
+# (run by os-init.sh just before this) drops the bootstrap key. If either
 # invariant is violated here, something went wrong upstream — fail loud so
 # provisioning aborts (os-init.sh runs this under `set -e`) rather than
 # shipping a PCS that is either unreachable (no support key) or still
-# trusts the bootstrap key (perso key left on root).
+# trusts the bootstrap key (perso key left on an account).
 #
 # Note: the support key is OPT-IN (library/support-key.sh). The orchestrator
 # stages .pcs.env, so it is what writes ENSURE_SUPPORT_KEY=true when the
@@ -31,7 +32,6 @@ if [ -f /.dockerenv ]; then
 fi
 
 ADMIN_KEYS="/home/admin/.ssh/authorized_keys"
-ROOT_KEYS="/root/.ssh/authorized_keys"
 failed=0
 
 # shellcheck source=../library/support-key.sh
@@ -45,12 +45,18 @@ else
     failed=1
 fi
 
-if [ -s "$ROOT_KEYS" ]; then
-    echo "✗ $ROOT_KEYS is non-empty — bootstrap (perso) key not cleared"
-    failed=1
-else
-    echo "✓ $ROOT_KEYS empty/absent — bootstrap key cleared"
-fi
+leftover=0
+while IFS=: read -r name _ _ _ _ home _; do
+    [ "$name" != "admin" ] || continue
+    for f in "$home/.ssh/authorized_keys" "$home/.ssh/authorized_keys2"; do
+        if [ -s "$f" ]; then
+            echo "✗ $f is non-empty — bootstrap (perso) key not cleared"
+            leftover=1
+            failed=1
+        fi
+    done
+done < <(getent passwd)
+[ "$leftover" -ne 0 ] || echo "✓ no key outside admin — bootstrap key cleared"
 
 if [ "$failed" -ne 0 ]; then
     echo "✗ Handover SSH-key verification FAILED."
